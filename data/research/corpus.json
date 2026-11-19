@@ -1,0 +1,42 @@
+[
+  {
+    "source_id": "FOGLI2020",
+    "title": "Our dreams, our selves: automatic analysis of dream reports",
+    "author": "Alessandro Fogli; Luca Maria Aiello; Daniele Quercia",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7481704/",
+    "category": "scientific",
+    "section": "Abstract and content analysis; project-authored summary",
+    "license": "Summary written for this project; original CC BY 4.0",
+    "text": "Fogli, Aiello and Quercia (2020) operationalized Hall and Van de Castle content analysis to study characters, interactions and emotions in dream reports. They analyzed 24,000 reports and found evidence consistent with waking-life continuity. Dream reports can reflect everyday concerns and relationships. This is group-level observational evidence, not a method for proving the cause or unique meaning of an individual dream. Emotion coding distinguishes positive and negative affect; reported emotion should be separated from an analyst's inference. Comparing recurring characters and themes across a person's reports is descriptive and depends on the available sample. The study does not establish universal symbol meanings or predictive abilities. DOI: 10.1098/rsos.192080."
+  },
+  {
+    "source_id": "FREUD1913",
+    "title": "The Interpretation of Dreams",
+    "author": "Sigmund Freud; translated by A. A. Brill",
+    "url": "https://www.gutenberg.org/ebooks/66048",
+    "category": "historical",
+    "section": "Chapters III, V, VI; project-authored reading note",
+    "license": "Original project-authored summary; Gutenberg lists translation public domain in USA; check local law before importing original",
+    "text": "Freud's historical account proposes wish fulfilment and distinguishes remembered manifest dream content from latent dream thoughts. His discussion of dream-work includes condensation and displacement. Chapter V discusses material drawn from recent experiences. This offers a historical interpretive perspective on an examination dream or another concern, not scientific proof that any particular person has a hidden wish. Do not infer sexuality, repression or diagnosis merely from an object in a dream. Personal associations are needed before using this framework. These theories should be labeled historical/theoretical, and an interpretation can be omitted when no grounded association is available."
+  },
+  {
+    "source_id": "JUNG1916",
+    "title": "Psychology of the Unconscious",
+    "author": "C. G. Jung; translated by Beatrice M. Hinkle",
+    "url": "https://www.gutenberg.org/ebooks/65903",
+    "category": "historical",
+    "section": "Two kinds of thinking; project-authored reading note",
+    "license": "Original project-authored summary; Gutenberg lists translation public domain in USA; check local law before importing original",
+    "text": "Jung contrasts directed verbal thinking with image-based dream or fantasy thinking and explores parallels with mythology. A Jungian historical reading may invite personal associations to images or narratives. Similarity to a myth does not prove a universal symbolic meaning in an individual's dream. This early work is not a substitute for modern empirical dream research, and should not be treated as representing every later Jungian theory. Use it only as an optional historical lens, label assumptions and avoid asserting hidden motives, diagnosis, prophecy or an objectively correct meaning."
+  },
+  {
+    "source_id": "PROJECT-SAFETY",
+    "title": "DreamScape interpretation and pattern-analysis boundaries",
+    "author": "DreamScape project design",
+    "url": "https://dreams.ucsc.edu/",
+    "category": "project_guidance",
+    "section": "Original project guidance; URL is related background, not its publisher",
+    "license": "Original project text, CC0",
+    "text": "Project guidance, not external scientific evidence: Dream interpretation is exploratory reflection. A dream about an examination may overlap with an upcoming examination when the user actually reports one, but a different waking-life context requires a different analysis. No symbol dictionary determines a dream's true meaning. No dream can establish a diagnosis or reliably predict a future event. Recurring themes, symbols and emotions are reported as per-entry counts over authorized saved dreams, with a stated denominator. Sparse journals and selective recall limit conclusions. Ask a focused question when personal context is missing. If retrieved passages are irrelevant or absent, explicitly say that external support is inadequate rather than inventing sources. Never cite this project guidance as empirical evidence."
+  }
+]

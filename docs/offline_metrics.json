@@ -1,0 +1,41 @@
+{
+  "warning": "Fake-provider mechanics only; not Gemini routing accuracy or scientific validity",
+  "cases": [
+    {
+      "fixture": "normal",
+      "expected_initial_route": "FINISH",
+      "observed_initial_route": "FINISH",
+      "route_correct": true,
+      "provider_attempts": 5,
+      "tool_calls": 2,
+      "successful_tools": 2,
+      "elapsed_seconds": 0.0263,
+      "status": "finished",
+      "citation_ids_valid": true
+    },
+    {
+      "fixture": "clarification",
+      "expected_initial_route": "ASK_USER",
+      "observed_initial_route": "ASK_USER",
+      "route_correct": true,
+      "provider_attempts": 11,
+      "tool_calls": 4,
+      "successful_tools": 4,
+      "elapsed_seconds": 0.0657,
+      "status": "finished",
+      "citation_ids_valid": true
+    },
+    {
+      "fixture": "revision",
+      "expected_initial_route": "RESEARCH_AGAIN",
+      "observed_initial_route": "RESEARCH_AGAIN",
+      "route_correct": true,
+      "provider_attempts": 9,
+      "tool_calls": 4,
+      "successful_tools": 4,
+      "elapsed_seconds": 0.0308,
+      "status": "finished",
+      "citation_ids_valid": true
+    }
+  ]
+}

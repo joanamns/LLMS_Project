@@ -1,0 +1,170 @@
+[
+  {
+    "path": ".env.example",
+    "sha256": "59ca84f68c839a20a5dace43eb2804ba82610968e0abb268fa9f6194cdbff0f9"
+  },
+  {
+    "path": ".gitignore",
+    "sha256": "8823d2233a50ec84d1ca03cb413245e3ae24600f9f1c07c83c59a3250d4c76f5"
+  },
+  {
+    "path": ".streamlit/config.toml",
+    "sha256": "0b37d575ed6a53bd060c2affe1330c2610f69e4cff29999523ea4f1e2ffdd017"
+  },
+  {
+    "path": "app.py",
+    "sha256": "3b6b0a6d68164c180aa842dbd549d6790145dea0c6e4a28a4120f441b5067dfd"
+  },
+  {
+    "path": "data/research/corpus.json",
+    "sha256": "3f9028813cb2815543a0f6d8340da46bba7c34025934557a6aa6c254dabc3af1"
+  },
+  {
+    "path": "docs/architecture.md",
+    "sha256": "c91ee58dc0a4593a123f269ee359c44256880362a76576033663f051887fed86"
+  },
+  {
+    "path": "docs/demo_script.md",
+    "sha256": "9ed905625b52c1881d52e266affca89157ae0f7cdb5e2ae5e07ff4d5272b0438"
+  },
+  {
+    "path": "docs/evaluation_results.md",
+    "sha256": "f2b1d288f32a6b38519d239f9a890ad6a4de3ffedf066a8eaf5a222d5e5d640e"
+  },
+  {
+    "path": "docs/offline_metrics.json",
+    "sha256": "c7f5a7fc362a638cce27f6a292a4f2f650af0f17b446285e86ff65835ad62270"
+  },
+  {
+    "path": "docs/report_outline.md",
+    "sha256": "eb70a59ba6cf9707687a2a8340de8551aae286c7743ba8da42f123f999cbb74b"
+  },
+  {
+    "path": "docs/requirements_checklist.md",
+    "sha256": "217999360297b0327e4397e50fbd02fb19a6012038b2cb2c5ffe700a3b9682b5"
+  },
+  {
+    "path": "docs/sources.md",
+    "sha256": "306e214c7153e321e16eda1e1a70735da1fd457361e63ded8c742241f2ed4186"
+  },
+  {
+    "path": "docs/team_contributions.md",
+    "sha256": "bd41e1ede3e4ac426465cf6488c113d115d72de85e1a425ce7dd10177f574e61"
+  },
+  {
+    "path": "docs/test-results.xml",
+    "sha256": "d571331a3b35501243f3e80845181dcdae3305d08d1379115853cb673969348f"
+  },
+  {
+    "path": "docs/workflow.mmd",
+    "sha256": "34c90c17f9e813d2b0c325fc48d7135aba58fe210c9ec690be846c2cc25cacb4"
+  },
+  {
+    "path": "dreamscape/__init__.py",
+    "sha256": "29d2ffea10354dbb8bc545856620e309d18f99d28034666f12c39ece7c5bfc29"
+  },
+  {
+    "path": "dreamscape/agents.py",
+    "sha256": "6a7656a8cc8b8c13d4cd786af0fd59e4f2f44dd5cfd60305754fc32b155f3993"
+  },
+  {
+    "path": "dreamscape/cli.py",
+    "sha256": "19ee052c4b5c553e8e3cce17e6ae2018e7ec59399297f232a7ec47bc8ea4d857"
+  },
+  {
+    "path": "dreamscape/config.py",
+    "sha256": "ab90bd1a9c34dbdbaf1bb0546199d2a4c04519b328669339858c01971fb69067"
+  },
+  {
+    "path": "dreamscape/database.py",
+    "sha256": "738039edd0e71284ec0c9b471521ae8c2fcb751eb9cd2c791761b60556bfb335"
+  },
+  {
+    "path": "dreamscape/prompts.py",
+    "sha256": "75f22353cd0c19e4e8a2182a05efd4b9324664860b6ce549bcb2c37a2028a43f"
+  },
+  {
+    "path": "dreamscape/rag.py",
+    "sha256": "108ff3549c59b6c8712e877faef546e4bff51726eb167d5f1ae2e63e6f0e66a2"
+  },
+  {
+    "path": "dreamscape/runtime.py",
+    "sha256": "763c03f65193d20d6351b264a5a7115f6de8483675e7e6ebcdb940fa94a97b17"
+  },
+  {
+    "path": "dreamscape/schemas.py",
+    "sha256": "23cba12fcaf9609aa3892bfdbb94f3c3f1ca8fa1c8f349478e25a9852dc407c9"
+  },
+  {
+    "path": "dreamscape/state.py",
+    "sha256": "d3adf02090b91d1ef7ba4f79af7c9060aedafa3b08b35bbc740745a064b6b2c8"
+  },
+  {
+    "path": "dreamscape/tools.py",
+    "sha256": "cbe8da63b8d9c5b2f1dc05da54d5f854813711768980fc0d1105be88a877b272"
+  },
+  {
+    "path": "dreamscape/workflow.py",
+    "sha256": "8dd4cc3426552db8e2ff1dca270f191a939a8a48c0bb53520196d2000095e430"
+  },
+  {
+    "path": "pytest.ini",
+    "sha256": "6db8eaefcc3fc4fe2183ca84391377b93d2e1a64e2d9a2d4cb905fdc5daa96a9"
+  },
+  {
+    "path": "README.md",
+    "sha256": "4b093fffea93e003d3e3a8f5b1f1941b0581c8b65c0b563d7cd960653085ac57"
+  },
+  {
+    "path": "requirements-lock.txt",
+    "sha256": "3fd7065123a2752c4a5c7b2c4d246c83aa9a70bd9051dd01650131c07ae8cee6"
+  },
+  {
+    "path": "requirements.txt",
+    "sha256": "8f134bb510a39c76c4f4c22f85c4c75f02417424f9d23a77a896b8687fe53614"
+  },
+  {
+    "path": "scripts/offline_metrics.py",
+    "sha256": "9438cfe39ab48f47c4472951e155623c0d4ce8a3a6d97459d16b86ea83673e95"
+  },
+  {
+    "path": "tests/__init__.py",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "tests/conftest.py",
+    "sha256": "7dcd85cd6139d7627a1aded1b1d337df082034b06abe8c0cf8af5f16e1b55fe9"
+  },
+  {
+    "path": "tests/fakes.py",
+    "sha256": "b490703c2d394db6ac9f48970c2cd4e61f378b618211a651ed10b9b5c7783a11"
+  },
+  {
+    "path": "tests/test_adapter.py",
+    "sha256": "5d521ff02420389041f54ff1986c113a5312e29efbfd4cb0d5144f6338771e51"
+  },
+  {
+    "path": "tests/test_failures.py",
+    "sha256": "94a13e9a81d747bb2e11fba0b170e230bf93dc2a260da58420cc397503ae1600"
+  },
+  {
+    "path": "tests/test_live.py",
+    "sha256": "7dcc4ae9e5ae0eafcb9af36157ce1be5d867781fb7c3ed4358ba02a3758f2d72"
+  },
+  {
+    "path": "tests/test_rag.py",
+    "sha256": "211a3677783106faf4b8f5f9ed35083a8d3d54c3fe2529b97105da91b60f8a21"
+  },
+  {
+    "path": "tests/test_tools.py",
+    "sha256": "e201d56e87a56141ce25e993f29a64fb56a0256802842e29d408e67c4f2708e4"
+  },
+  {
+    "path": "tests/test_ui.py",
+    "sha256": "34e96167c32145a1e33af9f1c4e74de12e57bb36475c865ebdc97c8c91f7f6ef"
+  },
+  {
+    "path": "tests/test_workflow.py",
+    "sha256": "12531b82758e809d08b24c3ee4c8fb46e3e474d24560cdfe07c8b10980ca6680"
+  }
+]

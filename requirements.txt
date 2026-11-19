@@ -1,0 +1,10 @@
+# Tested direct dependencies; see requirements-lock.txt for the full Windows/Python 3.12 environment.
+langgraph==1.2.23
+langchain-core==1.8.3
+langchain-google-genai==4.5.1
+pydantic==2.14.3
+chromadb==1.5.9
+sentence-transformers==6.3.0
+streamlit==1.67.0
+python-dotenv==1.2.4
+pytest==9.2.0
