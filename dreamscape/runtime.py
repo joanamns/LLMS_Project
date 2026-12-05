@@ -5,30 +5,42 @@ import re
 import time
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
+from .schemas import Research
+
 
 class ExecutionError(Exception):
     pass
 
 
 def safe_error(exc):
+    if isinstance(exc, ExecutionError):
+        return str(exc)
+    code = getattr(exc, "code", None)
+    if type(code) is int and 500 <= code <= 599:
+        if code == 504:
+            return "Gemini timed out (HTTP 504). When ready, select New dream to try again."
+        return f"Gemini encountered a server error (HTTP {code}). Try a new dream investigation in a few minutes."
     text = str(exc).lower()
     if any(x in text for x in ("429", "quota", "resource_exhausted", "rate limit")):
         return "Gemini quota/rate limit reached. Wait and retry manually; no automatic retry or paid fallback."
     if any(x in text for x in ("401", "403", "api_key_invalid", "api key not valid")):
         return "Gemini rejected the API credentials or access. Check your local API configuration."
+    if re.search(r"\b404\b", text) or any(x in text for x in ("model_not_found", "not supported for generatecontent")):
+        return "The configured Gemini model is unavailable. Check GEMINI_MODEL and model access for your account."
     if "timeout" in text or "timed out" in text:
         return "The request timed out. Retry manually when ready."
-    if isinstance(exc, ExecutionError):
-        return str(exc)
     return f"Execution stopped ({type(exc).__name__}). Check setup/index and structured schema; no automatic retry."
 
 
-def redact(value):
-    text = json.dumps(value, ensure_ascii=False, default=str)
+def redact_text(text):
     key = os.getenv("GOOGLE_API_KEY")
     if key:
         text = text.replace(key, "[REDACTED]")
     return re.sub(r"AIza[\w-]{20,}", "[REDACTED]", text)
+
+
+def redact(value):
+    return redact_text(json.dumps(value, ensure_ascii=False, default=str))
 
 
 def inspect_message(agent, msg):
@@ -55,6 +67,15 @@ def gemini_factory(settings):
                                  timeout=settings.timeout, max_output_tokens=settings.max_output_tokens)
 
 
+def structured_model(model, schema):
+    if schema is Research and getattr(model, "model", None) in {"gemini-3.8-flash", "models/gemini-3.8-flash"}:
+        from langchain_google_genai import ChatGoogleGenerativeAI
+        if isinstance(model, ChatGoogleGenerativeAI):
+            # Native structured output binds the model before parsing, so set effort on that copy.
+            return model.model_copy(update={"reasoning_effort": "low"})
+    return model
+
+
 class AgentRuntime:
     def __init__(self, name, state, settings, factory=gemini_factory):
         self.name, self.state, self.settings, self.factory = name, state, settings, factory
@@ -64,13 +85,33 @@ class AgentRuntime:
 
     def log(self, msg):
         self.messages.append(msg)
-        self.trace.append(inspect_message(self.name, msg))
+        record = inspect_message(self.name, msg)
+        self.trace.append(record)
+        if record["kind"] in {"tool_request", "tool_result"}:
+            self.emit_activity(record["kind"], **{k: record[k] for k in (
+                "tool_calls", "tool_call_id", "tool_name", "tool_status")})
 
-    def invoke(self, runnable, messages):
+    def emit_activity(self, kind, **details):
+        from langgraph.config import get_stream_writer
+        try:
+            writer = get_stream_writer()
+        except RuntimeError:
+            return  # Direct agent unit tests have no graph stream.
+        writer({"event": "agent_activity", "agent": self.name, "kind": kind, **details})
+
+    def invoke(self, runnable, messages, phase):
         if self.state.model_calls + self.calls >= self.settings.max_requests:
             raise ExecutionError("Configured Gemini request limit reached. No further requests were made.")
         self.calls += 1  # Count attempts, including failures.
-        return runnable.invoke(messages)
+        try:
+            return runnable.invoke(messages)
+        except Exception as exc:
+            code = getattr(exc, "code", None)
+            self.trace.append({"event": "request_error", "agent": self.name, "phase": phase,
+                               "exception_type": type(exc).__name__,
+                               "http_status": code if type(code) is int and 400 <= code <= 599 else None,
+                               "error": safe_error(exc)})
+            raise
 
     def run(self, schema, prompt, payload, tools=(), tool_phase=False, force_tool=None):
         messages = [SystemMessage(content=prompt), HumanMessage(content=json.dumps(payload, default=str, ensure_ascii=False))]
@@ -79,7 +120,7 @@ class AgentRuntime:
         model = self.factory(self.settings)
         if tool_phase:
             kwargs = {"tool_choice": force_tool} if force_tool else {}
-            response = self.invoke(model.bind_tools(list(tools), **kwargs), messages)
+            response = self.invoke(model.bind_tools(list(tools), **kwargs), messages, "tool_request")
             if not isinstance(response, AIMessage):
                 raise ExecutionError("Provider did not return an AIMessage")
             self.log(response); messages.append(response)
@@ -103,8 +144,8 @@ class AgentRuntime:
             if force_tool and not any(c["name"] == force_tool for c in response.tool_calls):
                 raise ExecutionError("Required provider tool call was absent; cannot claim genuine retrieval")
         # Separate call avoids unsupported simultaneous function calling and native structured output.
-        runnable = model.with_structured_output(schema, method="json_schema", include_raw=True)
-        result = self.invoke(runnable, messages)
+        runnable = structured_model(model, schema).with_structured_output(schema, method="json_schema", include_raw=True)
+        result = self.invoke(runnable, messages, "structured_output")
         raw = result.get("raw")
         if raw is not None:
             self.log(raw)

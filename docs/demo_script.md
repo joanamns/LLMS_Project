@@ -4,11 +4,11 @@ Use the **actual app and real Gemini calls**, never test doubles or fabricated s
 
 | Time | Live action and proof |
 |---|---|
-| 0:00–0:20 | Show app purpose and fictional dream: “I arrived late for an examination and could not find the room.” Add “I have an exam next week and have been studying.” Acknowledge data notice; analyze. |
+| 0:00–0:20 | Enter “I arrived late for an examination and could not find the room” in Conversation. Answer about dream emotions, then enter “I have an exam next week and have been studying” as waking context. Enter `skip` for mood, acknowledge the data notice and select Start investigation. |
 | 0:20–1:05 | While running, show stage updates and agent events. In Developer logs, identify three role names, SystemMessage and HumanMessage, Gemini AIMessage tool request, matching ToolMessage call ID, and following AIMessage using results. |
 | 1:05–1:35 | Open actual retrieved passages and source metadata. Show Chroma vector count/dimensions from the actual indexing output. Open the Investigator and Researcher Pydantic state updates. |
 | 1:35–2:05 | Show validated Evaluation, justified criterion values, deterministic scores, route and cautious personalized explanation. State that scores are project heuristics, not probabilities. |
-| 2:05–2:55 | Open a genuinely paused sparse-context investigation in the same running app/session. Show ASK_USER, the Agent 1-generated focused question, checkpoint/thread ID and prior findings. Type a real clarification. Show the same thread resuming with preserved context and revised findings. |
+| 2:05–2:55 | Open a genuinely paused sparse-context conversation. Show ASK_USER in Developer logs and Agent 1's question in Conversation. Send a reply through the same chat input. Verify the thread ID and updated findings in Developer logs. |
 | 2:55–3:35 | Show a genuine RESEARCH_AGAIN run: specific evaluator feedback, subsequent researcher input, retrieved evidence and before/after hypothesis changes. Show reevaluation and FINISH. |
 | 3:35–4:00 | Show measured tests and limitations. Mention MemorySaver process lifetime, optional SQLite journals, Gemini free-tier key, local embeddings, no diagnoses/predictions and account-specific quota. |
 

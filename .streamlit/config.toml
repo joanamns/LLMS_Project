@@ -2,3 +2,15 @@
 gatherUsageStats = false
 [server]
 address = "127.0.0.1"
+[theme]
+base = "dark"
+primaryColor = "#c5b3f3"
+backgroundColor = "#0c1020"
+secondaryBackgroundColor = "#171d30"
+textColor = "#f0edf8"
+font = "sans-serif"
+headingFont = "serif"
+baseFontSize = 16
+[theme.sidebar]
+backgroundColor = "#090d19"
+secondaryBackgroundColor = "#1b2033"

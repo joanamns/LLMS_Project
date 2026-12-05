@@ -7,6 +7,21 @@ from dreamscape.schemas import (Assessment, CitationEvidence, Criteria, DreamFea
 TEXT = "Dream reports can reflect waking concerns. Group-level evidence cannot establish an individual's unique meaning."
 
 
+def reflection_fixture(payload):
+    """Fictional explanatory bridge for execution tests, never application inference."""
+    context = " ".join([payload["daily_context"], *payload["clarification_answers"]]).strip()
+    anchor = " ".join(payload["dream"].split()[:12])
+    return FinalInterpretation(
+        dream_anchor=anchor, personal_anchor=payload["daily_context"] or None,
+        why_this_fits="The difficulty completing the dream task gives a concrete form to possible concerns about readiness. Your waking context makes that link plausible, without proving a hidden motive.",
+        dream_summary=payload["dream"], main_themes=["evaluation"],
+        waking_connections=[payload["daily_context"], *payload["clarification_answers"]], journal_patterns=[],
+        best_supported="Not being able to find what you need for the exam could express uncertainty about meeting expectations. "
+                       + ("You shared: " + " ".join(context.split()[:20]) + ". " if context else "Your waking context remains unknown. ")
+                       + "This is a possible reading of the obstacle in your dream; your own associations could suggest something different.",
+        alternatives=["Other personal associations"], uncertainty="This possible connection does not establish the dream's unique meaning.")
+
+
 class FakeKB:
     def __init__(self, empty=False):
         self.empty = empty
@@ -19,6 +34,12 @@ class FakeKB:
 
     def details(self, source_id):
         return {"source_id": source_id, "fixture": True}
+
+    def status(self):
+        from dreamscape.rag import read_corpus
+        sources = read_corpus()
+        return {"ready": not self.empty, "outdated": False, "chunks": 0 if self.empty else 1,
+                "sources": len(sources), "scientific_sources": sum(s["category"] == "scientific" for s in sources)}
 
 
 class FakeProvider:
@@ -85,6 +106,11 @@ class FakeProvider:
                               source_ids=["FAKE-ID"] if invalid else ["S1"] if sources else [], assumptions=[],
                               limitations=["No individual causal inference"], evidence_type="research-informed" if sources else "speculative")],
                               changes=["Removed unsupported claim after evaluator feedback"] if payload["feedback_to_agent2"] else [])
+        elif self.schema is FinalInterpretation:
+            parsed = reflection_fixture(payload)
+            if self.mode == "always_echo":
+                parsed.best_supported = payload["dream"] + " " + payload["daily_context"]
+                parsed.why_this_fits = payload["dream"] + " " + payload["daily_context"]
         else:
             assert self.schema is Evaluation
             h = payload["research"]["hypotheses"][0]
@@ -108,8 +134,13 @@ class FakeProvider:
                                 hypothesis_evaluations=[Assessment(hypothesis_id="H1", criteria=Criteria(dream_consistency=.8,
                                 personal_consistency=.8, source_support=.7 if evidence else 0, assumption_avoidance=.9),
                                 justification="Fixture evidence assessment", citation_evidence=evidence)],
-                                interpretation=FinalInterpretation(dream_summary=payload["dream"], main_themes=["evaluation"],
-                                    waking_connections=[payload["daily_context"], *payload["clarification_answers"]],
-                                    journal_patterns=[], best_supported=h["explanation"], alternatives=["Other personal associations"],
-                                    uncertainty="Exploratory, uncertain; no diagnosis or prediction." ) if action == "FINISH" else None)
+                                interpretation=reflection_fixture(payload) if action == "FINISH" else None)
+            if parsed.interpretation:
+                if self.mode in {"echo", "always_echo"}:
+                    parsed.interpretation.best_supported = payload["dream"] + " " + payload["daily_context"]
+                    parsed.interpretation.why_this_fits = payload["dream"] + " " + payload["daily_context"]
+                elif self.mode == "source_copy":
+                    parsed.interpretation.best_supported = TEXT
+                elif self.mode == "invented_anchor":
+                    parsed.interpretation.personal_anchor = "My parents are divorcing"
         return {"raw": AIMessage(content=parsed.model_dump_json()), "parsed": parsed, "parsing_error": None}
