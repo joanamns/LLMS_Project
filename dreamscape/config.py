@@ -20,6 +20,10 @@ class Settings(BaseModel):
     max_tool_calls: int = Field(default=4, ge=1, le=8)
     max_output_tokens: int = Field(default=4000, ge=512, le=8000)
     timeout: float = Field(default=60, gt=0, le=180)
+    # Sparse-input rule: below these, the Evaluator asks one follow-up question instead of finishing,
+    # and if that does not add enough, the reflection leaves the meaning open. 0 disables a check.
+    min_dream_words: int = Field(default=6, ge=0, le=200)
+    min_personal_consistency: float = Field(default=0.6, ge=0, le=1)
 
     @classmethod
     def from_env(cls):

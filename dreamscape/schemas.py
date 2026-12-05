@@ -132,7 +132,7 @@ class FinalInterpretation(BaseModel):
     waking_connections: list[str]
     journal_patterns: list[str]
     best_supported: str = Field(description="A personal reflection addressed to 'you': 2–3 sentences, at most 80 words. Explain a tentative meaning in your own words using concrete dream details and supplied feelings or context. Put the brief evidence connection in why_this_fits, without duplicating the reflection. No paper summaries, source IDs or theory introductions. If context is missing, do not invent it.")
-    alternatives: list[str] = Field(description="Brief explanations of other plausible readings and their limits. Use an empty list if none can be supported.")
+    alternatives: list[str] = Field(description="Legacy list. Leave empty whenever you use alternative_readings or any other expanded section; otherwise brief explanations of other plausible readings and their limits, or an empty list if none can be supported.")
     uncertainty: str = Field(description="One short sentence about the specific uncertainty in this reading; avoid a generic disclaimer paragraph.")
     reflective_question: str | None = Field(default=None, description="One gentle, optional question tied to this person's dream and context; never ask for context already supplied or declined.")
     reflection_title: str | None = Field(default=None, max_length=80, description="Optional short title specific to the dream's central experience. Avoid definitive or mystical claims.")

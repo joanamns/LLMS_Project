@@ -2,7 +2,9 @@ from . import prompts
 from .presentation import build_reflection, plain_markdown
 from .runtime import AgentRuntime, ExecutionError, gemini_factory, safe_error
 from .schemas import Evaluation, FinalInterpretation, Investigation, Question, Research
-from .reflection import open_reflection, personal_inputs, reflection_problems, reviewed_alternatives, reviewed_citations
+from .reflection import (keep_core, open_reflection, personal_inputs, reflection_problems, reviewed_alternatives,
+                         reviewed_citations, salvage, sparse_reasons, sparse_reflection, sparse_request, still_sparse,
+                         tidy)
 from .tools import ToolContext, citation_check, score
 
 
@@ -144,6 +146,20 @@ class Agents:
                                   "problems": problems, "heuristic_scores_not_probabilities": scores})
             action = "RESEARCH_AGAIN" if problems else result.next_action
             feedback = "; ".join(problems) if problems else result.feedback_to_agent2
+            # Sparse-input rule: a FINISH on too little material becomes one follow-up question while a
+            # clarification remains; afterwards, a still-thin report gets an honest open ending below.
+            sparse = sparse_reasons(state, result, self.settings) if action == "FINISH" else []
+            asked = state.clarification_count >= self.settings.max_clarifications
+            unresolved = still_sparse(state, sparse) if asked else sparse
+            if sparse:
+                runtime.trace.append({"event": "sparse_input", "agent": "Evaluator", "reasons": sparse,
+                                      "clarification_used": asked, "unresolved": unresolved,
+                                      "outcome": "ask_user" if not asked else ("open_ending" if unresolved else "finish")})
+            if sparse and not asked:
+                action = "ASK_USER"
+                result.requested_information = result.requested_information or sparse_request(state)
+                result.feedback_to_agent1 = result.feedback_to_agent1 or (
+                    "Too little personal material for a grounded reading: " + " ".join(sparse))
             requests_left = self.settings.max_requests - state.model_calls - runtime.calls
             required = (7 if state.journal_access_allowed else 6) if action == "ASK_USER" else 4
             request_limit = action != "FINISH" and requests_left < required
@@ -161,13 +177,18 @@ class Agents:
                          "Unresolved question: " + plain_markdown(result.requested_information or feedback or result.reason))
                 action = "FINISH"
             else:
-                if action == "FINISH":
+                if action == "FINISH" and asked and unresolved:
+                    # No rewrite request: wording cannot fix missing information.
+                    result.interpretation = sparse_reflection(state)
+                elif action == "FINISH":
                     self.review_reflection(runtime, state, result)
                     requests_left = self.settings.max_requests - state.model_calls - runtime.calls
                 final = build_reflection(result, state).markdown() if action == "FINISH" else None
             runtime.trace.append({"event": "route", "agent": "Evaluator", "model_action": result.next_action,
                                   "effective_action": action, "limit_reached": limit, "requests_remaining": requests_left,
-                                  "request_budget_stop": request_limit, "reason": feedback or result.reason})
+                                  "request_budget_stop": request_limit, "sparse_input": sparse,
+                                  "reason": ("Sparse input: " + " ".join(sparse)) if sparse and not asked
+                                            else feedback or result.reason})
             return {"evaluation": result, "next_action": action, "final_explanation": final,
                     "feedback_to_agent1": result.feedback_to_agent1, "feedback_to_agent2": feedback,
                     "revisions": [{"decision": result.model_dump(), "effective_action": action, "scores": scores}]}
@@ -176,10 +197,13 @@ class Agents:
     def review_reflection(self, runtime, state, evaluation):
         """One optional wording repair by the Evaluator; never restart research for a writing issue."""
         runtime.emit_activity("reflection_review", label="Checking the interpretation's grounding and added explanation")
-        issues = reflection_problems(evaluation.interpretation, state, evaluation)
+        draft = evaluation.interpretation = tidy(evaluation.interpretation)
+        issues = reflection_problems(draft, state, evaluation)
         runtime.record_check(Evaluation, "reflection", not issues)
         report = {"event": "reflection_quality", "agent": "Evaluator", "initial_issues": issues,
-                  "rewrite_attempted": False, "remaining_issues": issues, "fallback_used": False}
+                  "rewrite_attempted": False, "remaining_issues": issues, "salvaged_sections": [],
+                  "fallback_used": False}
+        attempts = [draft]
         if issues and state.model_calls + runtime.calls < self.settings.max_requests:
             report["rewrite_attempted"] = True
             runtime.emit_activity("reflection_rewrite", label="Rewriting the reflection to explain the connection")
@@ -198,16 +222,27 @@ class Agents:
                                    "reviewed_source_observations": sources,
                                    "draft": data(evaluation.interpretation), "quality_issues": issues},
                                   operation="reflection_rewrite")
+            revised = tidy(keep_core(revised, draft))
             report["remaining_issues"] = reflection_problems(revised, state, evaluation)
             runtime.record_check(FinalInterpretation, "reflection", not report["remaining_issues"])
             if not report["remaining_issues"]:
                 evaluation.interpretation = revised
+            attempts.insert(0, revised)
         elif issues:
             runtime.local_failure("reflection_rewrite", ExecutionError("No requests left for a reflection rewrite."),
                                   "request_budget")
         if report["remaining_issues"]:
-            evaluation.interpretation = open_reflection(state)
-            report["fallback_used"] = True
+            # Before giving up, drop only the optional sections that failed review; keep a core reading
+            # that passes every check by itself. No extra Gemini request is made.
+            for attempt in attempts:
+                cleaned, dropped = salvage(attempt, state, evaluation)
+                if not reflection_problems(cleaned, state, evaluation):
+                    evaluation.interpretation = cleaned
+                    report["salvaged_sections"] = dropped
+                    break
+            else:
+                evaluation.interpretation = open_reflection(state)
+                report["fallback_used"] = True
         report["reading_status"] = evaluation.interpretation.reading_status
         runtime.trace.append(report)
 

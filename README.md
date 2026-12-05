@@ -115,6 +115,10 @@ The local journal profile is a namespace for a trusted local computer. The UI bi
 
 Select **More → Developer logs** to inspect message classes and contents, tool call IDs and responses, retrieved passages, structured Pydantic state, routing feedback, the graph and saved checkpoints. The existing trace and console may contain your dream and bounded journal excerpts. If your environment enables external tracing, disable it before using personal text.
 
+### Sparse dreams and the follow-up question
+
+Gemini can choose to finish even when a dream report is too thin to interpret. A deterministic rule in the Evaluator node prevents that. If Gemini returns FINISH but the dream has fewer than `DREAMSCAPE_MIN_DREAM_WORDS` words (default 6), or the preferred hypothesis scores below `DREAMSCAPE_MIN_PERSONAL_CONSISTENCY` (default 0.6) for personal consistency, the route becomes ASK_USER while a clarification remains. The Investigator then asks one question in the chat. If the answer adds real material (dream details, feelings or waking events), the run finishes with a normal reading, which still goes through the usual reflection checks; dream details and feelings from the answer can be quoted like the original report. If the answer is a `skip`, a decline or a one-word reply and the report stays too thin, the reflection is marked insufficient support and leaves the meaning open; no rewrite request is spent on it. Developer logs record a `sparse_input` event, and the `route` event shows Gemini's choice and the effective one. Set either value to 0 in `.env` to disable that check.
+
 ### Gemini request diagnostics
 
 After a run, a failure, or a clarification pause, open **More → Developer logs → Gemini request diagnostics**. The table shows each recorded logical Gemini request with its operation, duration and outcome. Expand a request for UTC timestamps, model, timeout, schema, any available HTTP status and token counts, validation outcome, and remaining budget. When the provider supplies no token usage, the record shows **Unavailable**. A local diagnostic explains a check that never invoked Gemini, such as a missing key or exhausted budget.
