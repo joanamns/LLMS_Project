@@ -106,8 +106,8 @@ class FinalInterpretation(BaseModel):
     main_themes: list[str]
     waking_connections: list[str]
     journal_patterns: list[str]
-    best_supported: str
-    alternatives: list[str]
+    best_supported: str = Field(description="Two or three plain-language sentences explaining the reading using specific dream details, or why the evidence is insufficient.")
+    alternatives: list[str] = Field(description="Brief explanations of other plausible readings and their limits. Use an empty list if none can be supported.")
     uncertainty: str
     reflective_question: str | None = None
 

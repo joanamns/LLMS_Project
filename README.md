@@ -2,7 +2,7 @@
 
 A local, personalized dream exploration application for the **COE548 final project**. Three distinct Gemini agents exchange typed findings, research, criticism, and clarification through LangGraph. Explanations are exploratory: no diagnoses, prophecy, universal symbol meanings, or claim to a uniquely correct interpretation.
 
-**Verification status:** see [measured results](docs/evaluation_results.md). Offline fake-provider tests do not prove Gemini works. A Google API key was unavailable during development, so live model execution and a live three-agent demonstration remain unverified. The application has no mock mode or paid-provider fallback.
+**Verification status:** see the [original measured results](docs/evaluation_results.md). Phase 1 adds offline conversation tests covering intake, progress, checkpoint resumption, citations and privacy. Live Gemini execution and the three-agent demonstration require separate verification with your account.
 
 ## Architecture
 
@@ -79,11 +79,17 @@ The included [corpus](data/research/corpus.json) contains short, original, attri
 streamlit run app.py
 ```
 
-Open the local URL printed by Streamlit (normally `http://127.0.0.1:8501`). Enter a dream, optional daily context, mood, dream emotions, and acknowledge the Gemini data notice. Journal search and saving are separate opt-ins. An analysis does not save a journal unless requested. The Analysis tab shows findings, hypotheses, sources, final interpretation and any clarification. Replying resumes the **same thread** using `Command(resume=...)`.
+Open the local URL printed by Streamlit (normally `http://127.0.0.1:8501`). Use **Conversation** to describe a dream, then answer one question at a time about dream emotions, waking-life context and recent mood. Type `skip`, `I don't remember`, `I'm not sure`, or `I'd rather not share` to leave an optional field blank. Intake is deterministic and the browser session retains your replies through reruns.
 
-The local journal profile is a convenient namespace, **not authentication**. Run only on a trusted local computer, not as a shared public server. The UI binds to loopback by default. The profile selected in the UI is injected into tools; models cannot choose a different user or bypass the consent flag. Journal deletion is scoped to the active profile.
+Review the Gemini and local logging notice, acknowledge it, and select **Start investigation**. Searching existing journals and saving this exploration are separate opt-ins. The app constructs `DreamState` from the collected fields and starts one LangGraph thread. The conversation shows progress from graph updates. A research revision runs automatically when the evaluator requests it.
 
-Use **Developer logs** to inspect real message class names, contents, tool arguments/results, structured Pydantic objects, partial-update fields, routing decisions and checkpoint IDs. The console prints message inspection too. Logs may contain your dream and bounded journal excerpts; they are not automatically written to disk. No remote tracing is enabled by this project. If your environment enables external tracing, disable it before using personal text.
+If the evaluator asks for information, the Investigator's actual question appears in the chat. Reply through the same input or type `skip` to decline. The application resumes the **same thread** from its `MemorySaver` checkpoint via `InvestigationSession.resume` and `Command(resume=...)`. The final interpretation and reviewed research links appear in the conversation. If there is a reflection question, use it as a prompt for personal reflection.
+
+Select **New dream** in the sidebar to clear the conversation and its in-memory investigation. **Journals** lets you add, view and delete entries in the current local profile. An opted-in exploration saves its dream and any waking-life context locally when the investigation completes. Clarification responses and conversation history are kept in memory for the session.
+
+The local journal profile is a namespace for a trusted local computer. The UI binds to loopback by default. Changing the profile clears the active conversation, consent choices and checkpoint access. The profile and journal permission are injected into the tools. Journal deletion is scoped to the active profile.
+
+Select **Developer logs** in the sidebar to inspect message classes and contents, tool call IDs and responses, retrieved passages, structured Pydantic state, routing feedback, the graph and saved checkpoints. It also shows Gemini attempts, tool counts, runtime and errors. The console prints message inspection too. Logs may contain your dream and bounded journal excerpts. If your environment enables external tracing, disable it before using personal text.
 
 MemorySaver retains workflow continuity during the active process/browser session. Streamlit stores the compiled graph in `st.session_state`, so ordinary reruns retain checkpoints. A process restart or a new browser session loses those checkpoints. SQLite journals survive restarts. MemorySaver is not durable journal storage.
 
@@ -100,7 +106,11 @@ python -m dreamscape.cli graph
 python -m pytest -m "not rag and not live"
 ```
 
-The offline suite injects a labeled fake provider to test graph execution and contracts without consuming quota. It verifies both feedback loops, checkpoint resume, message pairing, permissions, scores, citations, structured validation, personal-context propagation, budgets and controlled failures. It cannot establish LLM quality or real Gemini compatibility.
+The offline suite injects a fake provider in tests. It verifies conversational intake and consent, both feedback loops, same-thread resume, permissions, rerun deduplication, citations, developer inspection, budgets and controlled failures. Real inference must be verified separately.
+
+### Manual conversation check
+
+With the local index built and an authorized Gemini key, say “I arrived late for an exam and couldn't find my pen.” Reply “Anxiety and embarrassment,” then `skip` for waking-life context and recent mood. Review the notice, leave both journal options unchecked and start the investigation. If the evaluator asks a clarification, answer “I have several exams next week” in the chat. Check that the same thread contains the question, reply and final interpretation. If the evaluator completes directly, use the separate automated clarification test for reproducible branch coverage. Verify the displayed links against Developer logs and select **New dream** to check that the conversation resets while journal entries remain.
 
 Real embeddings + Chroma (downloads model if uncached):
 
@@ -141,6 +151,7 @@ The instructor requires three to four students, meaningful coding contributions 
 ```text
 app.py                       Streamlit UI and session retention
 dreamscape/
+  conversation.py            deterministic intake and browser-local conversation state
   config.py                  environment and bounded settings
   schemas.py                 validated findings, hypotheses and evaluation
   state.py                   Pydantic shared state and reducers

@@ -1,5 +1,7 @@
+import re
+
 from . import prompts
-from .runtime import AgentRuntime, ExecutionError, gemini_factory, safe_error
+from .runtime import AgentRuntime, ExecutionError, gemini_factory, redact_text, safe_error
 from .schemas import Evaluation, Investigation, Question, Research
 from .tools import ToolContext, citation_check, score
 
@@ -8,16 +10,30 @@ def data(model):
     return model.model_dump() if model is not None else None
 
 
-def render_final(evaluation):
+def plain_markdown(text):
+    """Keep untrusted field values as text inside the Markdown we structure."""
+    return re.sub(r"([\\`*_{}\[\]<>()#+.!|~:-])", r"\\\1", " ".join(redact_text(text).split()))
+
+
+def render_final(evaluation, include_journal_patterns=False):
     i = evaluation.interpretation
-    sections = [("Dream summary", i.dream_summary), ("Main themes", "\n".join('- ' + x for x in i.main_themes)),
-                ("Possible waking-life connections", "\n".join('- ' + x for x in i.waking_connections)),
-                ("Journal patterns", "\n".join('- ' + x for x in i.journal_patterns) or "No authorized pattern evidence used."),
-                ("Best-supported interpretation", i.best_supported),
-                ("Alternatives", "\n".join('- ' + x for x in i.alternatives)), ("Uncertainty and limitations", i.uncertainty)]
+    sections = [("Best-supported interpretation", i.best_supported),
+                ("Dream summary", i.dream_summary), ("Main themes", i.main_themes),
+                ("Possible waking-life connections", i.waking_connections)]
+    if include_journal_patterns:
+        sections.append(("Recurring journal patterns", i.journal_patterns))
+    sections.extend([("Alternative interpretations", i.alternatives), ("Uncertainty and limitations", i.uncertainty)])
     if i.reflective_question:
-        sections.append(("Reflection", i.reflective_question))
-    return "\n\n".join(f"### {title}\n{text}" for title, text in sections)
+        sections.append(("For your own reflection", i.reflective_question))
+    rendered = []
+    for title, content in sections:
+        text = (plain_markdown(content) if isinstance(content, str) else
+                "\n".join(f"- {plain_markdown(item)}" for item in content if item.strip()))
+        if text:
+            rendered.append(f"### {title}\n{text}")
+    if not evaluation.supporting_source_ids:
+        rendered.append("### Research support\nThe investigation found no research sources that adequately supported its interpretations.")
+    return "\n\n".join(rendered)
 
 
 def evidence_problems(evaluation, research, sources):
@@ -141,11 +157,13 @@ class Agents:
                      or (action != "FINISH" and state.iteration_count + 1 >= self.settings.max_iterations))
             if limit:
                 final = ("The configured analysis limit was reached. No adequately reviewed interpretation is available. "
-                         "Unresolved issues: " + (feedback or result.requested_information or result.reason)
-                         + "\n\nDream interpretation remains uncertain; this is not a diagnosis or prediction.")
+                         "Dream interpretation remains uncertain.")
                 action = "FINISH"
             else:
-                final = render_final(result) if action == "FINISH" else None
+                has_patterns = state.journal_access_allowed and any(
+                    pattern["count"] > 1 for pattern in state.recurring_patterns.get("patterns", [])
+                )
+                final = render_final(result, include_journal_patterns=has_patterns) if action == "FINISH" else None
             runtime.trace.append({"event": "route", "agent": "Evaluator", "model_action": result.next_action,
                                   "effective_action": action, "limit_reached": limit, "reason": feedback or result.reason})
             return {"evaluation": result, "next_action": action, "final_explanation": final,
