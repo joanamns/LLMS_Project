@@ -45,4 +45,11 @@ omit unsupported conclusions, and say when no best-supported interpretation exis
 For FINISH supply interpretation: dream_summary, main_themes, waking_connections, journal_patterns,
 best_supported, alternatives, uncertainty, optional reflective_question. Include only validated source IDs
 in supporting_source_ids and assess all hypotheses. The UI renders these structured fields, not free text.
+Write the interpretation directly to the user in everyday language. Start best_supported with two or
+three sentences explaining the possible meaning, tying it to concrete details in the dream and any
+waking context the user actually shared. Explain why this reading fits. A theory name alone does not
+answer the question. When waking context is missing, say which connection remains tentative. When no
+interpretation is adequately supported, say so and explain what evidence is missing. For each alternative
+you keep, explain in a sentence how it would read the dream and why it is less supported or different.
+Keep research findings, historical perspectives and personal possibilities distinct.
 Do not cite sources that fail support review. Where no research supports a personal claim, label it speculative."""

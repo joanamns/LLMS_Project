@@ -10,6 +10,8 @@ This mapping was prepared before implementation; entries below now point to the 
 | Shared Pydantic state, partial updates | state.py, workflow.py | graph snapshots and tests |
 | Conditional routing | evaluator -> clarification/researcher/finish | all three paths tested |
 | MemorySaver continuity | workflow.py compiled graph retained in Streamlit session | interrupt/resume same thread test |
+| Conversational interface | `app.py` and `dreamscape/conversation.py` | deterministic intake, explicit consent, real graph progress, same-chat clarification, structured interpretation, reviewed links and rerun tests |
+| Separate consent, journal choices and profiles | browser-local conversation state plus SQLite profile scoping | default-off permissions, save-once, journal deletion and profile-switch tests |
 | Embedding vectors + vector DB | rag.py MiniLM and persistent Chroma | real vector dimensions and semantic retrieval integration test |
 | At least three tools, custom tool, different sets | tools.py seven tools; custom entry-frequency analyzer | deterministic fixtures and tool schemas |
 | Structured output | Gemini with_structured_output(Evaluation) | Pydantic validation + opt-in provider smoke |

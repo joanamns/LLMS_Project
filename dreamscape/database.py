@@ -27,12 +27,23 @@ class Journals:
             connection.close()
 
     def add(self, user_id, kind, text, mood="", tags=None, entry_date=None):
+        with self.connect() as db:
+            return self._insert(db, user_id, kind, text, mood, tags, entry_date)
+
+    def save_exploration(self, state):
+        """Commit the opted-in dream and its waking context together."""
+        with self.connect() as db:
+            self._insert(db, state.user_id, "dream", state.dream_text, state.dream_emotions)
+            if state.daily_life_context.strip():
+                self._insert(db, state.user_id, "daily", state.daily_life_context, state.reported_mood)
+
+    @staticmethod
+    def _insert(db, user_id, kind, text, mood, tags=None, entry_date=None):
         if kind not in ("dream", "daily") or not text.strip() or len(text) > 8000:
             raise ValueError("Choose dream/daily and enter 1-8000 characters")
         day = date.fromisoformat(entry_date or date.today().isoformat()).isoformat()
-        with self.connect() as db:
-            return db.execute("INSERT INTO entries(user_id,kind,entry_date,text,mood,tags) VALUES(?,?,?,?,?,?)",
-                              (user_id, kind, day, text, mood[:300], json.dumps(tags or []))).lastrowid
+        return db.execute("INSERT INTO entries(user_id,kind,entry_date,text,mood,tags) VALUES(?,?,?,?,?,?)",
+                          (user_id, kind, day, text, mood[:300], json.dumps(tags or []))).lastrowid
 
     def list(self, user_id, kind, limit=50):
         with self.connect() as db:
