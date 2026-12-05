@@ -101,6 +101,27 @@ class Assessment(BaseModel):
     citation_evidence: list[CitationEvidence] = Field(default_factory=list)
 
 
+class DreamElementInsight(BaseModel):
+    element: str = Field(min_length=1, max_length=80, description="A short name for a meaningful dream detail or event.")
+    dream_detail: str = Field(min_length=1, max_length=240, description="A brief, verbatim excerpt from the original dream.")
+    possible_meaning: str = Field(min_length=1, max_length=280, description="One tentative sentence about what this detail could express in this dream.")
+    why_it_fits: str = Field(min_length=1, max_length=280, description="How this detail relates to another event, feeling or the central reading. Avoid repeating the meaning.")
+
+
+class AlternativeReading(BaseModel):
+    hypothesis_id: str = Field(min_length=1, max_length=64, description="ID of a distinct, assessed nonpreferred hypothesis from the current research.")
+    dream_detail: str = Field(min_length=1, max_length=240, description="A brief, verbatim dream excerpt supporting this hypothesis.")
+    reading: str = Field(min_length=1, max_length=320, description="State and explain this hypothesis using its dream evidence.")
+    distinction: str = Field(min_length=1, max_length=280, description="Why this reading differs or is less supported, or what evidence would distinguish it.")
+
+
+class ResearchConnection(BaseModel):
+    source_id: str = Field(min_length=1, max_length=64, description="Reviewed source ID with affirmative citation evidence for the preferred hypothesis.")
+    reviewed_claim: str = Field(min_length=1, max_length=400, description="Copy the exact claim from that existing affirmative CitationEvidence record.")
+    personal_application: str = Field(min_length=1, max_length=280, description="A tentative application of the reviewed observation to this dream. Do not add a research claim.")
+    limitation: str = Field(min_length=1, max_length=220, description="What this source cannot tell us about this person's dream.")
+
+
 class FinalInterpretation(BaseModel):
     dream_anchor: str = Field(default="", description="A brief verbatim quote of the specific dream moment this reading explains. Never a generic symbol label.")
     personal_anchor: str | None = Field(default=None, description="A brief verbatim quote from the supplied waking context, feelings, mood or clarification that supports the connection. Null if none supports it.")
@@ -114,6 +135,12 @@ class FinalInterpretation(BaseModel):
     alternatives: list[str] = Field(description="Brief explanations of other plausible readings and their limits. Use an empty list if none can be supported.")
     uncertainty: str = Field(description="One short sentence about the specific uncertainty in this reading; avoid a generic disclaimer paragraph.")
     reflective_question: str | None = Field(default=None, description="One gentle, optional question tied to this person's dream and context; never ask for context already supplied or declined.")
+    reflection_title: str | None = Field(default=None, max_length=80, description="Optional short title specific to the dream's central experience. Avoid definitive or mystical claims.")
+    reflection_subtitle: str | None = Field(default=None, max_length=150, description="Optional one-line theme, when it adds to the title.")
+    dream_element_insights: list[DreamElementInsight] = Field(default_factory=list, max_length=4, description="Select the dream elements that together explain the central reading. Omit when detail is insufficient.")
+    emotional_insight: str | None = Field(default=None, max_length=480, description="Explain how actually reported dream feelings relate to specific events or complicate the reading. Null if feelings are missing.")
+    alternative_readings: list[AlternativeReading] = Field(default_factory=list, max_length=2, description="Distinct, currently assessed alternatives with grounded dream details. Omit unsupported alternatives.")
+    research_connections: list[ResearchConnection] = Field(default_factory=list, max_length=2, description="Personal applications of existing reviewed evidence. Source claims and metadata come from the accepted citations.")
 
 
 class Evaluation(BaseModel):

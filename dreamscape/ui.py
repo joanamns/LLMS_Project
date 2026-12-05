@@ -5,9 +5,25 @@ from pathlib import Path
 import streamlit as st
 from .conversation import Phase, INTAKE
 from .activity import TOOLS, counted
+from .presentation import EMOTIONS, EVIDENCE
 from .runtime import redact_text
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
+
+
+def final_reflection(document):
+    with st.container(border=True):
+        st.markdown(document.opening)
+    for heading, body in document.sections:
+        if heading == EMOTIONS and document.reported_emotions:
+            st.markdown(f"### {heading}")
+            st.badge(document.reported_emotions, color="violet")
+            st.markdown(body)
+        else:
+            st.markdown(f"### {heading}\n\n{body}")
+        if heading == EVIDENCE:
+            for label, url in document.source_links:
+                st.link_button(label, url)
 
 MOON = """
 <svg viewBox="0 0 320 270" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">

@@ -1,60 +1,13 @@
-import re
-
 from . import prompts
-from .runtime import AgentRuntime, ExecutionError, gemini_factory, redact_text, safe_error
+from .presentation import build_reflection, plain_markdown
+from .runtime import AgentRuntime, ExecutionError, gemini_factory, safe_error
 from .schemas import Evaluation, FinalInterpretation, Investigation, Question, Research
-from .reflection import open_reflection, personal_inputs, reflection_problems
+from .reflection import open_reflection, personal_inputs, reflection_problems, reviewed_alternatives, reviewed_citations
 from .tools import ToolContext, citation_check, score
 
 
 def data(model):
     return model.model_dump() if model is not None else None
-
-
-def plain_markdown(text):
-    """Keep untrusted field values as text inside the Markdown we structure."""
-    return re.sub(r"([\\`*_{}\[\]<>()#+.!|~:-])", r"\\\1", " ".join(redact_text(text).split()))
-
-
-def render_final(evaluation, include_journal_patterns=False, sources=(), patterns=None):
-    i = evaluation.interpretation
-    personal_reading = i.best_supported + ("\n\n" + i.why_this_fits if i.why_this_fits else "")
-    sections = [("Best-supported interpretation", personal_reading),
-                ("Dream summary", i.dream_summary), ("Main themes", i.main_themes),
-                ("Possible waking-life connections", i.waking_connections)]
-    if include_journal_patterns:
-        if patterns:
-            entries = patterns.get("entry_count", 0)
-            observed = [f'"{item["term"]}" appears in {item["count"]} of {entries} saved dream entries.'
-                        for item in patterns.get("patterns", []) if item["count"] > 1]
-            sections.append(("Recurring journal patterns", observed))
-        else:
-            sections.append(("Recurring journal patterns", i.journal_patterns))
-    sections.extend([("Alternative interpretations", i.alternatives), ("Uncertainty and limitations", i.uncertainty)])
-    if i.reflective_question:
-        sections.append(("For your own reflection", i.reflective_question))
-    rendered = []
-    for title, content in sections:
-        text = (plain_markdown(content) if isinstance(content, str) else
-                "\n".join(f"- {plain_markdown(item)}" for item in content if item.strip()))
-        if text:
-            rendered.append(f"### {title}\n{text}")
-    allowed = set(evaluation.supporting_source_ids)
-    categories = {s.source_id: s.category for s in sources}
-    evidence, seen = [], set()
-    for assessment in evaluation.hypothesis_evaluations:
-        for citation in assessment.citation_evidence:
-            marker = (citation.source_id, citation.claim)
-            if citation.supports_claim and citation.source_id in allowed and marker not in seen:
-                label = {"scientific": "Research", "historical": "Historical perspective",
-                         "project_guidance": "Project guidance"}.get(categories.get(citation.source_id), "Source")
-                evidence.append(f"- **{label} · {plain_markdown(citation.source_id)}:** {plain_markdown(citation.claim)}")
-                seen.add(marker)
-    if evidence:
-        rendered.append("### What the evidence supports\n" + "\n".join(evidence[:5]))
-    if not evaluation.supporting_source_ids:
-        rendered.append("### Research support\nThe investigation found no research sources that adequately supported its interpretations.")
-    return "\n\n".join(rendered)
 
 
 def evidence_problems(evaluation, research, sources):
@@ -129,7 +82,8 @@ class Agents:
                                   "permission": state.journal_access_allowed, "previous_investigation": data(state.investigation),
                                   "feedback_to_agent1": state.feedback_to_agent1,
                                   "answers": state.clarification_answers}, tools=ctx.investigator(),
-                                 tool_phase=state.journal_access_allowed)
+                                 tool_phase=state.journal_access_allowed,
+                                 operation="investigator_analysis", tool_operation="investigator_journal_tools")
             # Reject unsupported quote anchors; context can include journal findings and clarification.
             dream = state.dream_text.casefold()
             waking = " ".join([state.daily_life_context, state.reported_mood, *state.clarification_answers,
@@ -144,16 +98,21 @@ class Agents:
     def researcher(self, state):
         def act(runtime):
             ctx = ToolContext(state, self.journals, self.kb)
+            revision = state.research is not None
+            automatic_revision = revision and state.next_action == "RESEARCH_AGAIN"
             result = runtime.run(Research, prompts.RESEARCHER,
                                  {"investigation": data(state.investigation), "patterns": state.recurring_patterns,
                                   "previous_research": data(state.research), "previous_sources": [s.model_dump() for s in state.retrieved_sources],
-                                  "feedback_to_agent2": state.feedback_to_agent2}, ctx.researcher(), True, "retrieve_dream_research")
+                                  "feedback_to_agent2": state.feedback_to_agent2}, ctx.researcher(), True, "retrieve_dream_research",
+                                 operation="research_revision_hypotheses" if automatic_revision else "research_hypotheses",
+                                 tool_operation="research_revision_tools" if automatic_revision else "research_tools")
             if not ctx.retrieval_performed:
                 raise ExecutionError("Research retrieval failed; build or repair the local Chroma index.")
-            revision = state.research is not None
-            automatic_revision = revision and state.next_action == "RESEARCH_AGAIN"
             if automatic_revision and [h.model_dump() for h in result.hypotheses] == [h.model_dump() for h in state.research.hypotheses]:
+                runtime.record_check(Research, "research_revision", False)
                 raise ExecutionError("Research revision returned unchanged hypotheses; stopped instead of claiming a revision occurred.")
+            if automatic_revision:
+                runtime.record_check(Research, "research_revision", True)
             return {"research": result, "retrieved_sources": list(ctx.sources.values()), "research_queries": ctx.queries,
                     "research_revision_count": state.research_revision_count + int(automatic_revision),
                     "revisions": [{"feedback": state.feedback_to_agent2, "changes": result.changes,
@@ -177,8 +136,9 @@ class Agents:
                                   "requests_remaining": self.settings.max_requests - state.model_calls,
                                   "clarifications_remaining": max(0, self.settings.max_clarifications - state.clarification_count),
                                   "revisions_remaining": max(0, self.settings.max_revisions - state.research_revision_count)},
-                                 ctx.evaluator(), True)
+                                 ctx.evaluator(), True, operation="structured_evaluation", tool_operation="evaluator_tools")
             problems = evidence_problems(result, state.research, state.retrieved_sources)
+            runtime.record_check(Evaluation, "evidence", not problems)
             scores = {a.hypothesis_id: score(a.criteria.model_dump()) for a in result.hypothesis_evaluations}
             runtime.trace.append({"event": "deterministic_validation", "citations": citation_result,
                                   "problems": problems, "heuristic_scores_not_probabilities": scores})
@@ -187,6 +147,9 @@ class Agents:
             requests_left = self.settings.max_requests - state.model_calls - runtime.calls
             required = (7 if state.journal_access_allowed else 6) if action == "ASK_USER" else 4
             request_limit = action != "FINISH" and requests_left < required
+            if request_limit:
+                runtime.local_failure("clarification_round" if action == "ASK_USER" else "research_revision_round",
+                                      ExecutionError("Insufficient budget for another round."), "request_budget")
             limit = ((action == "RESEARCH_AGAIN" and state.research_revision_count >= self.settings.max_revisions)
                      or (action == "ASK_USER" and state.clarification_count >= self.settings.max_clarifications)
                      or (action != "FINISH" and state.iteration_count + 1 >= self.settings.max_iterations)
@@ -201,11 +164,7 @@ class Agents:
                 if action == "FINISH":
                     self.review_reflection(runtime, state, result)
                     requests_left = self.settings.max_requests - state.model_calls - runtime.calls
-                has_patterns = state.journal_access_allowed and any(
-                    pattern["count"] > 1 for pattern in state.recurring_patterns.get("patterns", [])
-                )
-                final = render_final(result, include_journal_patterns=has_patterns,
-                                     sources=state.retrieved_sources, patterns=state.recurring_patterns) if action == "FINISH" else None
+                final = build_reflection(result, state).markdown() if action == "FINISH" else None
             runtime.trace.append({"event": "route", "agent": "Evaluator", "model_action": result.next_action,
                                   "effective_action": action, "limit_reached": limit, "requests_remaining": requests_left,
                                   "request_budget_stop": request_limit, "reason": feedback or result.reason})
@@ -217,7 +176,8 @@ class Agents:
     def review_reflection(self, runtime, state, evaluation):
         """One optional wording repair by the Evaluator; never restart research for a writing issue."""
         runtime.emit_activity("reflection_review", label="Checking the interpretation's grounding and added explanation")
-        issues = reflection_problems(evaluation.interpretation, state)
+        issues = reflection_problems(evaluation.interpretation, state, evaluation)
+        runtime.record_check(Evaluation, "reflection", not issues)
         report = {"event": "reflection_quality", "agent": "Evaluator", "initial_issues": issues,
                   "rewrite_attempted": False, "remaining_issues": issues, "fallback_used": False}
         if issues and state.model_calls + runtime.calls < self.settings.max_requests:
@@ -225,16 +185,26 @@ class Agents:
             runtime.emit_activity("reflection_rewrite", label="Rewriting the reflection to explain the connection")
             preferred = next((h for h in state.research.hypotheses
                               if h.hypothesis_id == evaluation.preferred_hypothesis_id), None)
+            sources = [{"source_id": citation.source_id, "reviewed_claim": citation.claim}
+                       for hypothesis_id, citation in reviewed_citations(evaluation, state.retrieved_sources)
+                       if hypothesis_id == evaluation.preferred_hypothesis_id]
             revised = runtime.run(FinalInterpretation, prompts.REFLECTION_REWRITE,
                                   {"dream": state.dream_text, "dream_emotions": state.dream_emotions,
                                    "reported_mood": state.reported_mood, "daily_context": state.daily_life_context,
                                    "clarification_answers": state.clarification_answers,
                                    "supplied_personal_context": personal_inputs(state),
                                    "reviewed_hypothesis": data(preferred),
-                                   "draft": data(evaluation.interpretation), "quality_issues": issues})
-            report["remaining_issues"] = reflection_problems(revised, state)
+                                   "reviewed_alternatives": [data(h) for h in reviewed_alternatives(evaluation, state.research).values()],
+                                   "reviewed_source_observations": sources,
+                                   "draft": data(evaluation.interpretation), "quality_issues": issues},
+                                  operation="reflection_rewrite")
+            report["remaining_issues"] = reflection_problems(revised, state, evaluation)
+            runtime.record_check(FinalInterpretation, "reflection", not report["remaining_issues"])
             if not report["remaining_issues"]:
                 evaluation.interpretation = revised
+        elif issues:
+            runtime.local_failure("reflection_rewrite", ExecutionError("No requests left for a reflection rewrite."),
+                                  "request_budget")
         if report["remaining_issues"]:
             evaluation.interpretation = open_reflection(state)
             report["fallback_used"] = True
@@ -246,6 +216,7 @@ class Agents:
             question = runtime.run(Question, prompts.INVESTIGATOR,
                                    {"task": "Formulate one focused clarification question", "dream": state.dream_text,
                                     "requested_information": state.evaluation.requested_information,
-                                    "feedback_to_agent1": state.feedback_to_agent1, "investigation": data(state.investigation)})
+                                    "feedback_to_agent1": state.feedback_to_agent1, "investigation": data(state.investigation)},
+                                   operation="clarification_question")
             return {"follow_up_question": question.question, "execution_status": "waiting"}
         return self.execute("Investigator", state, act)
