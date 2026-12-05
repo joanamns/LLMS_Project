@@ -85,7 +85,19 @@ class AgentRuntime:
 
     def log(self, msg):
         self.messages.append(msg)
-        self.trace.append(inspect_message(self.name, msg))
+        record = inspect_message(self.name, msg)
+        self.trace.append(record)
+        if record["kind"] in {"tool_request", "tool_result"}:
+            self.emit_activity(record["kind"], **{k: record[k] for k in (
+                "tool_calls", "tool_call_id", "tool_name", "tool_status")})
+
+    def emit_activity(self, kind, **details):
+        from langgraph.config import get_stream_writer
+        try:
+            writer = get_stream_writer()
+        except RuntimeError:
+            return  # Direct agent unit tests have no graph stream.
+        writer({"event": "agent_activity", "agent": self.name, "kind": kind, **details})
 
     def invoke(self, runnable, messages, phase):
         if self.state.model_calls + self.calls >= self.settings.max_requests:

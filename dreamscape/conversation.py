@@ -10,6 +10,7 @@ from uuid import uuid4
 from .schemas import Source
 from .state import DreamState
 from .workflow import InvestigationSession
+from .activity import AgentActivity
 
 
 class Phase(Enum):
@@ -25,14 +26,15 @@ class Phase(Enum):
 
 
 INTAKE = {
-    Phase.COLLECT_DREAM: ("dream_text", "Welcome to DreamScape AI. Tell me about a dream you recently had."),
+    Phase.COLLECT_DREAM: ("dream_text", "Tell me about a dream that stayed with you."),
     Phase.COLLECT_EMOTIONS: ("dream_emotions", "What emotions did you experience during the dream?"),
     Phase.COLLECT_DAILY_CONTEXT: ("daily_life_context", "Is anything happening in your waking life that might be relevant to this dream?"),
     Phase.COLLECT_MOOD: ("reported_mood", "How have you been feeling recently?"),
 }
 NEXT = dict(zip(INTAKE, [*INTAKE.keys()][1:] + [Phase.READY_TO_ANALYZE]))
 INPUT_SCHEMA = DreamState.model_json_schema()["properties"]
-DECLINES = {"skip", "i don't remember", "i'm not sure", "i'd rather not share", "prefer not to say", "no comment"}
+DECLINES = {"skip", "i don't remember", "i do not remember", "i can't remember", "i don't know",
+            "i'm not sure", "not sure", "i'd rather not share", "rather not say", "prefer not to say", "no comment"}
 
 
 def declined(text: str) -> bool:
@@ -56,6 +58,8 @@ class RunProgress:
 
     def record(self, update):
         for node, changes in update.items():
+            if node.startswith("__") and node != "__interrupt__":
+                continue
             if node == "__interrupt__":
                 self.events.append("Waiting for your clarification.")
             elif changes and not changes.get("error"):
@@ -78,12 +82,13 @@ class Conversation:
     history: list[ChatMessage | RunProgress] = field(default_factory=lambda: [
         ChatMessage("assistant", INTAKE[Phase.COLLECT_DREAM][1]),
     ])
-    acknowledged: bool = False
+    activity: AgentActivity = field(default_factory=AgentActivity)
     journal_access_allowed: bool = False
     save_to_journal: bool = False
     session: InvestigationSession | None = None
     thread_id: str | None = None
     displayed_questions: set[int] = field(default_factory=set)
+    retained_answers: list[str] = field(default_factory=list)
     # None means the action has already been consumed or nothing is queued.
     pending: tuple[Literal["start", "resume"], str] | None = None
     run_lock: Lock = field(default_factory=Lock, repr=False)
@@ -101,7 +106,7 @@ class Conversation:
         self.history.append(ChatMessage("user", text))
         self.phase = NEXT[self.phase]
         question = (INTAKE[self.phase][1] if self.phase in INTAKE else
-                    "Your dream is ready to explore. Review the data notice and choose your journal preferences to begin.")
+                    "Your dream is ready. Start the agents when you are ready.")
         self.history.append(ChatMessage("assistant", question))
         return None
 
@@ -109,6 +114,22 @@ class Conversation:
         self.pending = (action, answer)
         self.history.append(RunProgress())
         self.phase = Phase.ANALYZING
+
+    def update_details(self, values):
+        validated = DreamState(session_id=self.widget_id, user_id=self.profile, **values)
+        self.inputs = {key: getattr(validated, key) for key, _ in INTAKE.values()}
+
+    def prepare_reexploration(self):
+        """An explicit new run; never masquerades as resuming a finished checkpoint."""
+        saved = self.snapshot()
+        if saved and saved.values:
+            self.retained_answers = list(saved.values.get("clarification_answers", []))
+        self.widget_id = str(uuid4())
+        self.session, self.thread_id, self.pending = None, None, None
+        self.displayed_questions.clear()
+        self.activity = AgentActivity()
+        self.phase = Phase.READY_TO_ANALYZE
+        self.history.append(ChatMessage("assistant", "Review or update your details below, then choose whether to start a new investigation.", "notice"))
 
     def snapshot(self):
         if self.session and self.thread_id in self.session.owned_threads:

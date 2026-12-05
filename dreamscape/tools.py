@@ -1,5 +1,6 @@
 import re
 from collections import Counter
+from typing import Literal
 from langchain_core.tools import tool
 from .schemas import Criteria
 
@@ -75,9 +76,9 @@ class ToolContext:
 
     def researcher(self):
         @tool
-        def retrieve_dream_research(query: str) -> list[dict]:
-            """Semantic similarity retrieval from local MiniLM embeddings in Chroma. Use a targeted query."""
-            results = self.kb.retrieve(query)
+        def retrieve_dream_research(query: str, perspective: Literal["any", "scientific", "historical"] = "any") -> list[dict]:
+            """Retrieve diverse semantic passages. Choose scientific or historical for a specific perspective."""
+            results = self.kb.retrieve(query) if perspective == "any" else self.kb.retrieve(query, category=perspective)
             self.retrieval_performed = True
             self.queries.append(query)
             self.sources.update({s.chunk_id: s for s in results})

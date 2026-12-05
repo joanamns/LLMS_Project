@@ -64,3 +64,8 @@ class Journals:
     def delete(self, user_id, entry_id):
         with self.connect() as db:
             db.execute("DELETE FROM entries WHERE user_id=? AND id=?", (user_id, entry_id))
+
+    def counts(self, user_id):
+        with self.connect() as db:
+            rows = db.execute("SELECT kind,COUNT(*) FROM entries WHERE user_id=? GROUP BY kind", (user_id,)).fetchall()
+        return {"dream": 0, "daily": 0, **dict(rows)}

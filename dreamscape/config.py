@@ -12,7 +12,7 @@ class Settings(BaseModel):
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_revision: str = "c9745ed1d9f207416be6d2e6f8de32d1f16199bf"
     top_k: int = Field(default=4, ge=1, le=5)
-    max_distance: float = Field(default=0.85, ge=0, le=2)
+    max_distance: float = Field(default=0.72, ge=0, le=2)
     max_revisions: int = Field(default=1, ge=0, le=3)
     max_clarifications: int = Field(default=1, ge=0, le=3)
     max_iterations: int = Field(default=15, ge=3, le=40)

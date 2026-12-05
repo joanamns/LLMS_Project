@@ -79,7 +79,13 @@ class InvestigationSession:
         return self._run(Command(resume=answer), thread_id, progress)
 
     def _run(self, value, thread_id, progress):
-        for update in self.graph.stream(value, self.config(thread_id), stream_mode="updates"):
-            if progress:
+        for mode, update in self.graph.stream(value, self.config(thread_id), stream_mode=["updates", "tasks", "custom"]):
+            if not progress:
+                continue
+            if mode == "updates":
                 progress(update)
+            elif mode == "tasks" and "input" in update:
+                progress({"__node_start__": update["name"]})
+            elif mode == "custom" and update.get("event") == "agent_activity":
+                progress({"__activity__": update})
         return self.graph.get_state(self.config(thread_id))

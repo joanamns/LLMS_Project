@@ -102,14 +102,18 @@ class Assessment(BaseModel):
 
 
 class FinalInterpretation(BaseModel):
+    dream_anchor: str = Field(default="", description="A brief verbatim quote of the specific dream moment this reading explains. Never a generic symbol label.")
+    personal_anchor: str | None = Field(default=None, description="A brief verbatim quote from the supplied waking context, feelings, mood or clarification that supports the connection. Null if none supports it.")
+    why_this_fits: str = Field(default="", description="A public explanation, at most 35 words, of HOW the quoted dream moment and personal context support the tentative meaning. Explain the connection beyond restating facts; complement best_supported without repeating it. Not hidden reasoning or a paper summary.")
+    reading_status: Literal["tentative", "insufficient_support"] = Field(default="tentative", description="Use insufficient_support when no useful personal interpretation can be supported. Do not invent a meaning to fill the schema.")
     dream_summary: str
     main_themes: list[str]
     waking_connections: list[str]
     journal_patterns: list[str]
-    best_supported: str = Field(description="Two or three plain-language sentences explaining the reading using specific dream details, or why the evidence is insufficient.")
+    best_supported: str = Field(description="A personal reflection addressed to 'you': 2–3 sentences, at most 80 words. Explain a tentative meaning in your own words using concrete dream details and supplied feelings or context. Put the brief evidence connection in why_this_fits, without duplicating the reflection. No paper summaries, source IDs or theory introductions. If context is missing, do not invent it.")
     alternatives: list[str] = Field(description="Brief explanations of other plausible readings and their limits. Use an empty list if none can be supported.")
-    uncertainty: str
-    reflective_question: str | None = None
+    uncertainty: str = Field(description="One short sentence about the specific uncertainty in this reading; avoid a generic disclaimer paragraph.")
+    reflective_question: str | None = Field(default=None, description="One gentle, optional question tied to this person's dream and context; never ask for context already supplied or declined.")
 
 
 class Evaluation(BaseModel):

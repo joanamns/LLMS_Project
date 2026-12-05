@@ -62,7 +62,6 @@ def checkbox(app, prefix):
 
 
 def start(app, *, access=False, save=False):
-    checkbox(app, "I understand").check()
     if access:
         checkbox(app, "Allow").check()
     if save:
@@ -71,8 +70,7 @@ def start(app, *, access=False, save=False):
 
 
 def workspace(app, name):
-    app.radio(key="workspace").set_value(name).run()
-    assert not app.exception
+    click(app, "Back to dream" if name == "Conversation" else name)
 
 
 def chat_text(app):
@@ -80,7 +78,11 @@ def chat_text(app):
 
 
 def final_markdown(app):
-    return next(text.value for text in app.markdown if text.value.startswith("### Dream summary"))
+    # Find the complete result without depending on which section is displayed first.
+    required_sections = {"### Best-supported interpretation", "### Dream summary", "### Uncertainty and limitations"}
+    results = [text.value for text in app.markdown if required_sections.issubset(text.value.splitlines())]
+    assert len(results) == 1, f"Expected one complete final interpretation, found {len(results)}"
+    return results[0]
 
 
 def test_startup_missing_api_key_allows_intake_but_never_starts(launch):
@@ -92,7 +94,8 @@ def test_startup_missing_api_key_allows_intake_but_never_starts(launch):
     speak(app, "   ")
     assert conversation(app).phase == Phase.COLLECT_DREAM
     intake(app)
-    start(app)
+    assert next(widget for widget in app.button if widget.label == "Start investigation").disabled
+    app.run()
     assert conversation(app).phase == Phase.READY_TO_ANALYZE
     assert conversation(app).thread_id is None and not provider.inputs and not kb.queries
 
@@ -114,10 +117,10 @@ def test_sequential_intake_validates_limits_and_collects_without_provider(launch
         assert chat_text(app).count(reply) == 1 and not provider.inputs and not kb.queries
     assert len(app.chat_message) == 9
     assert not any(widget.value for widget in app.checkbox)
+    assert not any("I understand" in widget.label for widget in app.checkbox)
     click(app, "Start investigation")
-    assert "Acknowledge the data notice" in app.error[0].value
-    assert not provider.inputs and not kb.queries
-    assert conversation(app).session is None and conversation(app).thread_id is None
+    assert conversation(app).phase == Phase.FINISHED
+    assert len(provider.inputs) == 5 and kb.queries
 
 
 def test_optional_declines_and_exact_dreamstate_construction(launch):
@@ -127,8 +130,7 @@ def test_optional_declines_and_exact_dreamstate_construction(launch):
     speak(app, f"  {DREAM}  ")
     for reply in ("I don't remember.", "I’m not sure", "I'd rather not share!"):
         speak(app, reply)
-    checkbox(app, "I understand").check().run()
-    assert not provider.inputs  # Acknowledgement alone does not execute the graph.
+    assert not provider.inputs  # Intake never executes the graph automatically.
     click(app, "Start investigation")
     state = DreamState.model_validate(conversation(app).snapshot().values)
     assert state.user_id == "student-local" and state.session_id == conversation(app).thread_id
@@ -294,7 +296,8 @@ def test_journal_add_view_delete_and_new_dream(launch):
     click(app, "New dream")
     current = conversation(app)
     assert current.phase == Phase.COLLECT_DREAM and current.session is None and current.thread_id is None
-    assert not current.inputs and not current.acknowledged and len(current.history) == 1
+    assert not current.inputs and len(current.history) == 1
+    assert not current.activity.handoffs and not current.activity.outputs
     assert len(provider.inputs) == 5 and db.list(current.profile, "dream")
     workspace(app, "Journals")
     click(app, "Delete entry")
@@ -315,7 +318,8 @@ def test_profile_switch_clears_paused_conversation_and_old_checkpoints(launch):
     current = conversation(app)
     assert current.phase == Phase.COLLECT_DREAM and current.profile == "different-profile"
     assert current.session is None and current.thread_id is None and len(chat_text(app)) == 1
-    assert not current.journal_access_allowed and not current.save_to_journal and not current.acknowledged
+    assert not current.journal_access_allowed and not current.save_to_journal
+    assert not current.activity.handoffs and not current.activity.outputs
     workspace(app, "Journals")
     assert "second profile exam dream" in chat_text(app)
     assert not any("first profile" in item for item in chat_text(app))
@@ -378,3 +382,119 @@ def test_retrieval_failure_gives_index_rebuild_guidance(launch):
     attempts = len(provider.inputs)
     app.run()
     assert len(provider.inputs) == attempts
+
+
+def test_details_can_be_edited_before_any_llm_call(launch):
+    app, provider, _, _ = launch()
+    intake(app)
+    next(field for field in app.text_area if field.label == "Waking-life context").set_value("I am preparing for an important interview.")
+    click(app, "Update details")
+    assert not provider.inputs
+    start(app)
+    state = DreamState.model_validate(conversation(app).snapshot().values)
+    assert state.daily_life_context == "I am preparing for an important interview."
+    assert "interview" in state.final_explanation
+
+
+def test_manual_reexploration_uses_new_thread_and_explicit_start(launch):
+    app, provider, _, _ = launch("clarification")
+    intake(app, daily="skip")
+    start(app)
+    speak(app, "I start a new job tomorrow")
+    old_thread = conversation(app).thread_id
+    old_attempts = len(provider.inputs)
+    click(app, "Add context and re-explore")
+    assert conversation(app).phase == Phase.READY_TO_ANALYZE
+    assert conversation(app).session is None and not conversation(app).activity.handoffs
+    assert conversation(app).inputs["dream_text"] == DREAM
+    assert len(provider.inputs) == old_attempts
+    start(app)
+    current = conversation(app)
+    state = DreamState.model_validate(current.snapshot().values)
+    assert current.thread_id != old_thread and state.execution_status == "finished"
+    assert state.clarification_answers == ["I start a new job tomorrow"]
+    assert len(provider.inputs) == old_attempts + 5
+
+
+def test_error_retry_is_explicit_and_does_not_lose_dream(launch):
+    app, provider, _, _ = launch("quota")
+    intake(app)
+    start(app)
+    assert conversation(app).phase == Phase.ERROR
+    click(app, "Try this dream again")
+    assert conversation(app).inputs["dream_text"] == DREAM
+    assert conversation(app).phase == Phase.READY_TO_ANALYZE
+    assert len(provider.inputs) == 1
+    app.run()
+    assert len(provider.inputs) == 1
+
+
+def test_research_library_shows_categories_without_gemini(launch):
+    app, provider, _, _ = launch()
+    workspace(app, "Research library")
+    assert not provider.inputs and not app.exception
+    assert any("Curated sources" in metric.label for metric in app.metric)
+    assert any("FREUD1913" in item.label for item in app.expander)
+    app.selectbox[0].select("Scientific research").run()
+    assert not app.exception
+    assert not any("FREUD1913" in item.label for item in app.expander)
+    assert any("WAMSLEY2010" in item.label for item in app.expander)
+
+
+def test_clarification_accepts_natural_declines(launch):
+    app, provider, _, _ = launch("clarification")
+    intake(app, daily="skip")
+    start(app)
+    speak(app, "I'd rather not share")
+    state = DreamState.model_validate(conversation(app).snapshot().values)
+    assert state.clarification_answers == ["I prefer not to provide additional information."]
+    assert state.execution_status == "finished"
+
+
+def test_agent_workspace_exposes_actual_outputs_and_no_gemini_gate(launch):
+    app, provider, _, _ = launch("revision")
+    intake(app)
+    assert [widget.label for widget in app.checkbox] == ["Allow journal search", "Save to my journals"]
+    assert not app.get("link_button")
+    start(app)
+    activity = conversation(app).activity
+    assert {tab.label for tab in app.tabs} == {"Investigator", "Researcher", "Evaluator", "Handoffs"}
+    assert activity.outputs["model_calls"] == len(provider.inputs) == 9
+    assert any("Actual search queries" in item.value for item in app.caption)
+    assert any("Remove unsupported certainty in H1" in str(item.value) for item in app.get("html"))
+    assert not app.json
+
+
+def test_helmak_has_no_sidebar_or_intake_navigation(launch):
+    app, provider, _, _ = launch()
+    assert not app.sidebar.children and not app.radio
+    html = " ".join(str(item.value) for item in app.get("html"))
+    assert "HELMAK" in html and "DreamScape" not in html
+    assert 'aria-label="Exploration progress"' not in html
+    assert not provider.inputs
+
+
+def test_agent_findings_are_visible_without_opening_tabs(launch):
+    app, provider, _, _ = launch("revision")
+    intake(app)
+    start(app)
+    html = " ".join(str(item.value) for item in app.get("html"))
+    for detail in ("Your reported feelings", "Anxiety and embarrassment.", "Search query",
+                   "Possible reading", "Remove unsupported certainty in H1", "Agent communication"):
+        assert detail in html
+    evaluator_payloads = [call["payload"] for call in provider.inputs if call["schema"] is Evaluation and call["phase"] == "structured"]
+    assert evaluator_payloads[-1]["dream_emotions"] == "Anxiety and embarrassment."
+    assert evaluator_payloads[-1]["reported_mood"] == "Stressed and overwhelmed."
+
+
+@pytest.mark.parametrize("mode,expected", [("echo", "Rewritten once"), ("always_echo", "Meaning left open")])
+def test_reflection_quality_outcome_is_visible_and_not_retried_on_rerun(launch, mode, expected):
+    app, provider, _, _ = launch(mode)
+    intake(app)
+    start(app)
+    html = " ".join(str(item.value) for item in app.get("html"))
+    assert expected in html
+    assert len(provider.inputs) == 6
+    assert "readiness" in final_markdown(app) if mode == "echo" else "meaning of your dream remains open" in final_markdown(app)
+    app.run()
+    assert len(provider.inputs) == 6
