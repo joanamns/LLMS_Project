@@ -1,6 +1,5 @@
 """Run with: streamlit run app.py. Production mode always uses Gemini."""
 import os
-from urllib.parse import urlsplit
 
 import streamlit as st
 
@@ -8,8 +7,9 @@ from dreamscape.agents import Agents
 from dreamscape.config import Settings
 from dreamscape.conversation import ChatMessage, Conversation, INPUT_SCHEMA, INTAKE, Phase, RunProgress, declined
 from dreamscape.database import Journals
+from dreamscape.presentation import build_reflection
 from dreamscape.rag import KnowledgeBase
-from dreamscape.runtime import ExecutionError, redact, redact_text, safe_error
+from dreamscape.runtime import ExecutionError, local_diagnostic, redact, redact_text, safe_error
 from dreamscape.state import DreamState
 from dreamscape.workflow import InvestigationSession
 from dreamscape.rag import read_corpus
@@ -32,39 +32,14 @@ def display_message(message):
         elif message.kind == "notice":
             st.info(text)
         elif message.kind == "result":
-            # Put the answer first; keep the complete, downloadable reflection available.
-            sections = {part.split("\n", 1)[0]: part.split("\n", 1)[1]
-                        for part in text.split("### ")[1:] if "\n" in part}
-            if "Best-supported interpretation" in sections:
-                st.markdown("### Your reflection\n" + sections["Best-supported interpretation"])
-                if "Uncertainty and limitations" in sections:
-                    st.caption(sections["Uncertainty and limitations"])
-                if "For your own reflection" in sections:
-                    st.markdown(sections["For your own reflection"])
-                with st.expander("Full reflection"):
-                    st.markdown(text)
+            if message.reflection:
+                ui.final_reflection(message.reflection)
             else:
                 st.markdown(text)
-            if message.sources:
-                with st.expander(f"Reviewed sources · {len(message.sources)}"):
-                    for source in message.sources:
-                        st.link_button(redact_text(f"{source.source_id} · {source.title} ({source.category})"),
-                                       redact_text(source.url))
             st.download_button("Keep this reflection", text, file_name="helmak-reflection.md",
                                mime="text/markdown", key=f"reflection-{id(message)}")
         else:
             st.text(text)
-
-
-def reviewed_sources(state):
-    # A budget stop may have an Evaluation object whose proposed findings were rejected.
-    route = next((event for event in reversed(state.agent_trace) if event.get("event") == "route"), {})
-    if not state.evaluation or route.get("effective_action") != "FINISH" or route.get("limit_reached"):
-        return ()
-    sources = {source.source_id: source for source in state.retrieved_sources
-               if urlsplit(source.url).scheme in {"http", "https"}}
-    ids = dict.fromkeys(state.evaluation.supporting_source_ids)
-    return tuple(sources[source_id] for source_id in ids if source_id in sources)
 
 
 def settle_run(conversation, snapshot, progress, journals):
@@ -82,7 +57,12 @@ def settle_run(conversation, snapshot, progress, journals):
         progress.label = "Waiting for clarification"
         conversation.phase = Phase.AWAITING_CLARIFICATION
     elif state.execution_status == "finished" and state.final_explanation:
-        conversation.history.append(ChatMessage("assistant", state.final_explanation, "result", reviewed_sources(state)))
+        # A budget stop can retain a proposed Evaluation that did not pass the evidence gate.
+        route = next((event for event in reversed(state.agent_trace) if event.get("event") == "route"), {})
+        reflection = (build_reflection(state.evaluation, state) if state.evaluation and state.evaluation.interpretation
+                      and route.get("effective_action") == "FINISH" and not route.get("limit_reached") else None)
+        text = reflection.markdown() if reflection else state.final_explanation
+        conversation.history.append(ChatMessage("assistant", text, "result", reflection))
         progress.label = "Investigation completed"
         conversation.phase = Phase.FINISHED
         if conversation.save_to_journal:
@@ -115,33 +95,44 @@ def run_investigation(conversation, settings, board):
                 status.write(event)
 
         pending, conversation.pending = conversation.pending, None
+        run_settings = conversation.session.settings if conversation.session else settings
+        local_step = ("prepare_investigation", "local_setup")
         try:
-            run_settings = conversation.session.settings if conversation.session else settings
             journals = Journals(run_settings.data_dir / "journals.sqlite3")
             if pending:
                 if not os.getenv("GOOGLE_API_KEY"):
+                    local_step = ("check_api_key", "missing_api_key")
                     raise ExecutionError("Configure GOOGLE_API_KEY before investigating.")
                 action, answer = pending
                 if action == "start":
                     state = DreamState(session_id=conversation.widget_id, user_id=conversation.profile,
                                        journal_access_allowed=conversation.journal_access_allowed,
                                        clarification_answers=conversation.retained_answers, **conversation.inputs)
+                    local_step = ("open_research_index", "research_index")
                     try:
                         kb = KnowledgeBase(settings)
                     except Exception as exc:
                         raise ExecutionError("The local research index could not be opened. Check its path and rebuild it if needed.") from exc
+                    local_step = ("prepare_investigation", "local_setup")
                     conversation.session = InvestigationSession(Agents(settings, journals, kb), conversation.profile)
                     conversation.thread_id = state.session_id
+                    local_step = None
                     snapshot = conversation.session.start(state, on_progress)
                 else:
                     saved = conversation.snapshot()
                     if not saved or not any(task.interrupts for task in saved.tasks):
                         raise ExecutionError("The saved investigation is missing or stale.")
+                    local_step = None
                     snapshot = conversation.session.resume(conversation.thread_id, answer, on_progress)
             else:
+                local_step = None
                 snapshot = conversation.snapshot()
             settle_run(conversation, snapshot, progress, journals)
         except Exception as exc:
+            if local_step:
+                operation, category = local_step
+                conversation.local_diagnostics.append(local_diagnostic(
+                    run_settings, conversation.thread_id or conversation.widget_id, operation, exc, category))
             message = safe_error(exc)
             if "Research retrieval failed" in message or "local research index" in message:
                 message += " Run `python -m dreamscape.cli index --rebuild` from the repository directory."
@@ -190,6 +181,12 @@ def exploration_choices(conversation):
 def conversation_view(conversation, settings):
     if not os.getenv("GOOGLE_API_KEY"):
         st.warning("GOOGLE_API_KEY is missing. Configure your local .env before investigating. Journals remain available.")
+        if conversation.phase == Phase.READY_TO_ANALYZE and not any(
+            event["error_category"] == "missing_api_key" for event in conversation.local_diagnostics
+        ):
+            conversation.local_diagnostics.append(local_diagnostic(
+                settings, conversation.widget_id, "check_api_key", ExecutionError("Missing key"),
+                "missing_api_key", remaining=settings.max_requests))
     board = st.empty()
     with board.container():
         ui.agent_board(conversation.activity, conversation.inputs)
@@ -219,7 +216,10 @@ def conversation_content(conversation, settings):
         if conversation.phase in {Phase.AWAITING_CLARIFICATION, Phase.ERROR}:
             last = next((m for m in reversed(history) if isinstance(m, ChatMessage)), None)
             if last:
-                st.info(redact_text(last.text)) if last.kind != "error" else st.error(redact_text(last.text))
+                if last.kind == "error":
+                    st.error(redact_text(last.text))
+                else:
+                    st.info(redact_text(last.text))
         with st.expander("Dream details & conversation"):
             transcript([m for m in history if not isinstance(m, ChatMessage) or
                         (m.kind != "result" and not (m.kind == "error" and conversation.phase == Phase.ERROR))])
@@ -337,6 +337,44 @@ def research_view(settings):
             st.link_button("Open original source", source["url"])
 
 
+def request_diagnostics_view(trace, local_events, remaining=None):
+    st.subheader("Gemini request diagnostics")
+    st.caption("Logical Gemini calls are measured around the adapter invocation. They may differ from HTTP dispatch counts. "
+               "Aggregate execution also includes local workflow work such as tools and validation.")
+    attempts = [event for event in trace if event.get("event") == "request_diagnostic"]
+    if attempts:
+        def outcome(event):
+            if event["provider_status"] == "failed":
+                return "Provider failed"
+            if event["validation_status"] == "parsing_failed":
+                return "Parsing failed"
+            if event["validation_status"] == "validation_failed":
+                return "Pydantic validation failed"
+            rejected = [name.replace("_", " ") for name, result in event["checks"].items() if result == "rejected"]
+            return "Rejected by " + ", ".join(rejected) if rejected else "Succeeded"
+
+        total = sum(event["duration_seconds"] for event in attempts)
+        slowest = max(attempts, key=lambda event: event["duration_seconds"])
+        succeeded = sum(event["provider_status"] == "success" for event in attempts)
+        failures = sum(event["validation_status"] in {"parsing_failed", "validation_failed"} for event in attempts)
+        st.write(f"Recorded logical Gemini attempts: {len(attempts)} · Provider successes: {succeeded} · "
+                 f"Provider failures: {len(attempts) - succeeded} · Structured-output failures: {failures}")
+        st.write(f"Total Gemini invocation time: {total:.3f} s · Average: {total / len(attempts):.3f} s · "
+                 f"Slowest: #{slowest['request_number']} ({slowest['agent']}, {slowest['duration_seconds']:.3f} s) · "
+                 f"Remaining request budget: {remaining if remaining is not None else attempts[-1]['remaining_requests']}")
+        st.table([{"Request": e["request_number"], "Agent": e["agent"],
+                   "Operation": e["operation"].replace("_", " "), "Duration": f"{e['duration_seconds']:.3f} s",
+                   "Outcome": outcome(e), "HTTP status": str(e["http_status"] or "Unavailable")} for e in attempts])
+        for event in attempts:
+            with st.expander(f"Request #{event['request_number']} · {event['agent']} · {event['phase']}"):
+                st.json(redact({**event, "token_usage": event["token_usage"] if event["token_usage"] is not None else "Unavailable"}))
+    else:
+        st.info("No Gemini request timing records are available for this investigation.")
+    for event in [*local_events, *(e for e in trace if e.get("event") == "local_diagnostic")]:
+        with st.expander(f"Local diagnostic · {event['operation'].replace('_', ' ')}"):
+            st.json(redact(event))
+
+
 def developer_view(conversation):
     st.caption("Actual runtime events may include personal text. Nothing is exported automatically.")
     for message in conversation.history:
@@ -345,6 +383,7 @@ def developer_view(conversation):
     snapshot = conversation.snapshot()
     if not snapshot or not snapshot.values:
         st.info("Execution details will be available after an investigation starts.")
+        request_diagnostics_view([], conversation.local_diagnostics)
         return
     state = DreamState.model_validate(snapshot.values)
     if state.user_id != conversation.profile or state.session_id != conversation.thread_id:
@@ -354,6 +393,7 @@ def developer_view(conversation):
     st.write("Thread", conversation.thread_id)
     st.caption(f"Gemini attempts: {state.model_calls} · successful tools: {state.tool_successes}/{state.tool_calls} "
                f"· execution: {state.elapsed_seconds:.1f}s")
+    request_diagnostics_view(state.agent_trace, conversation.local_diagnostics, session.settings.max_requests - state.model_calls)
     checkpoints = list(session.graph.get_state_history(session.config(conversation.thread_id)))
     st.json({"checkpoint": snapshot.config["configurable"], "pending_nodes": list(snapshot.next),
              "checkpoint_count": len(checkpoints)})
@@ -370,6 +410,8 @@ def developer_view(conversation):
             st.text(redact_text(source.text))
             st.caption(redact_text(f"{source.title} — {source.author}"))
     for event in state.agent_trace:
+        if event.get("event") in {"request_diagnostic", "local_diagnostic"}:
+            continue  # Already shown in the dedicated diagnostics section.
         label = " · ".join(str(event[key]) for key in ("agent", "event", "class", "kind") if event.get(key))
         with st.expander(redact_text(label)):
             st.json(redact(event))

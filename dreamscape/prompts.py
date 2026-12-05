@@ -99,11 +99,39 @@ novelty, feelings, motives or biography to avoid a repetition check. Ask one opt
 only when its answer could distinguish plausible readings and the user has not already answered or declined it.
 """
 
-EVALUATOR += INTERPRETIVE_BRIDGE
+FINAL_REFLECTION_DETAILS = """
+For the final interpretation, build one coherent reading from the evaluated hypotheses. Give it an
+optional short, specific title. Use the central reflection to connect events, actions and reported
+feelings, rather than cataloging symbols. For a detailed dream, select two to four dream_element_insights
+with short verbatim excerpts. Explain how those details relate to each other or to the central reading.
+Use fewer details when the evidence is sparse. In emotional_insight, explain how feelings the person
+actually reported reinforce or complicate that reading. Leave the field empty when no feelings were
+reported. In waking_connections, connect an actual dream detail to supplied context and explain why
+the link is plausible. When including waking_connections, use personal_anchor for a short exact
+excerpt from the supporting waking-life context. Omit those connections if there is no such context.
 
-REFLECTION_REWRITE = SAFETY + INTERPRETIVE_BRIDGE + """
+Use alternative_readings for up to two distinct assessed nonpreferred hypotheses; include each actual
+hypothesis ID, a verbatim dream detail it draws on, and a meaningful distinction. Leave the legacy
+alternatives list empty in the expanded result. Omit unsupported alternatives. In research_connections,
+refer only to source IDs with affirmative citation evidence for the preferred hypothesis and included
+in supporting_source_ids. Explain a tentative application and one limitation; the UI supplies the
+reviewed observation and source metadata. Copy its exact CitationEvidence claim into reviewed_claim
+so the application stays attached to the right observation. Historical perspectives and project guidance cannot establish
+what this dream means. Keep the approved hypotheses and evidence links intact. Add no new research claims.
+
+Do not duplicate the central explanation in later sections. Aim for about 250–450 words total when
+the evidence justifies it. Shorter is appropriate for a sparse dream. Keep the central word limits and
+prioritize the assessment and valid output over filling optional fields. If reading_status is
+insufficient_support, explain the gap and leave interpretive additions empty. End with one short,
+optional question specific to the person's dream. Do not repeat an answered or declined question.
+"""
+
+EVALUATOR += INTERPRETIVE_BRIDGE + FINAL_REFLECTION_DETAILS
+
+REFLECTION_REWRITE = SAFETY + INTERPRETIVE_BRIDGE + FINAL_REFLECTION_DETAILS + """
 You are the same Evaluator, revising the wording of a reviewed reflection once. Return FinalInterpretation.
 Use the original dream and supplied personal context, the reviewed hypothesis and the listed quality issues.
+Use only the supplied reviewed alternatives and preferred-hypothesis source IDs for expanded sections.
 Preserve the evidence limits; do not change research decisions, invent studies, add personal facts or claim
 certainty. Do not copy the old draft or the hypothesis as the answer. Keep best_supported at most 80 words
 and why_this_fits at most 35 words. Fix the grounding and explanatory connection, not merely synonyms.

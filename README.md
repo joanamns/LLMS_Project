@@ -12,6 +12,12 @@ The Evaluator receives the original reported feelings and mood explicitly. Its p
 
 The reflection also contains a verbatim dream anchor, an optional verbatim personal-context anchor, and a short public explanation of why that detail fits the tentative reading. Deterministic checks detect invalid anchors, obvious input repetition and copied research passages. A flagged final draft can receive one wording rewrite by the same Evaluator, within the existing request limit. If it still fails or no request remains, HELMAK explicitly leaves the meaning open. These checks are heuristics: lexical novelty does not prove semantic insight, and an interpretation can remain unhelpful despite passing them. The developer trace records the checks, rewrite attempt and fallback outcome.
 
+### Completed reflection
+
+The reflection opens with a title and central reading. When supported, it then explains relationships between dream elements, how reported feelings play into those events, waking-life connections, and distinct assessed alternatives. Research observations come from existing reviewed citations. A tentative application and limitation can accompany an observation, and the original source link and its category remain visible. The reflection ends with its specific uncertainty and an optional question. Sparse dreams can result in shorter reflections or an explicit insufficient-support response.
+
+**Keep this reflection** downloads the same substantive result and reviewed links as Markdown. The result and export use the same structured fields, including real journal frequency counts only when authorized and relevant. The expanded sections are optional and the existing concise opening limits still apply. There is no extra Gemini request for the layout or export.
+
 - The agent workspace shows real node starts, tool activity, structured outputs and handoffs, including research revisions and clarification loops.
 - Review and edit collected details, then select **Start investigation**. The Gemini acknowledgment gate has been removed; journal search and local saving remain optional, off by default. Starting sends the supplied dream and context to the configured Gemini API.
 - Save a local Markdown reflection, or explicitly add context and re-explore. Re-exploration creates a new thread and retains real clarification answers; it is not an automatic retry.
@@ -107,7 +113,17 @@ Select **New dream** in the sidebar to clear the conversation and its in-memory 
 
 The local journal profile is a namespace for a trusted local computer. The UI binds to loopback by default. Changing the profile clears the active conversation, journal choices, agent activity and checkpoint access. The profile and journal permission are injected into the tools. Journal deletion is scoped to the active profile.
 
-Select **Developer logs** in the sidebar to inspect message classes and contents, tool call IDs and responses, retrieved passages, structured Pydantic state, routing feedback, the graph and saved checkpoints. It also shows Gemini attempts, tool counts, runtime and errors. The console prints message inspection too. Logs may contain your dream and bounded journal excerpts. If your environment enables external tracing, disable it before using personal text.
+Select **More → Developer logs** to inspect message classes and contents, tool call IDs and responses, retrieved passages, structured Pydantic state, routing feedback, the graph and saved checkpoints. The existing trace and console may contain your dream and bounded journal excerpts. If your environment enables external tracing, disable it before using personal text.
+
+### Gemini request diagnostics
+
+After a run, a failure, or a clarification pause, open **More → Developer logs → Gemini request diagnostics**. The table shows each recorded logical Gemini request with its operation, duration and outcome. Expand a request for UTC timestamps, model, timeout, schema, any available HTTP status and token counts, validation outcome, and remaining budget. When the provider supplies no token usage, the record shows **Unavailable**. A local diagnostic explains a check that never invoked Gemini, such as a missing key or exhausted budget.
+
+Provider success means the adapter returned. Structured parsing, Pydantic validation, and the existing evidence and reflection checks have separate outcomes. A result can return from Gemini and still be rejected by one of those checks. HTTP 429 without a structured quota-window identifier is reported as rate or quota exhaustion with an unknown window.
+
+**Total Gemini invocation time** sums the timed adapter calls. The existing aggregate execution metric also includes local tool work and validation, so the two measures differ. A logical LangChain invocation is the unit used by the request budget. It is not an HTTP packet or dispatch count. The installed adapter was checked offline for one dispatch on simulated HTTP 503 and 504 responses in both call phases. SDK behavior can differ across versions.
+
+The new records keep request metadata only. The older message trace remains available for debugging. To verify diagnostics offline, run `python -m pytest tests/test_diagnostics.py tests/test_adapter.py tests/test_ui.py`. To inspect a live run in the UI, use the manual conversation check below with an authorized key and open the request details after the run pauses or stops.
 
 MemorySaver retains workflow continuity during the active process/browser session. Streamlit stores the compiled graph in `st.session_state`, so ordinary reruns retain checkpoints. A process restart or a new browser session loses those checkpoints. SQLite journals survive restarts. MemorySaver is not durable journal storage.
 
@@ -125,6 +141,8 @@ python -m pytest -m "not rag and not live"
 ```
 
 The offline suite injects a fake provider in tests. It verifies conversational intake and explicit start, both feedback loops, same-thread resume, permissions, rerun deduplication, citations, developer inspection, budgets and controlled failures. It also checks that node starts precede provider calls and that the activity panel reflects actual outputs and routing. Real inference must be verified separately.
+
+For the Stage 5 contracts and presentation, run `python -m pytest tests/test_stage5.py tests/test_ui.py`. The synthetic fixtures cover distinct dream scenarios, rejected evidence references, legacy and extended structured outputs, one bounded rewrite, and display/download agreement. These checks do not measure live model interpretation quality.
 
 ### Manual conversation check
 

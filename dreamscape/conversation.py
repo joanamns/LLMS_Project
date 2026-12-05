@@ -7,7 +7,7 @@ from threading import Lock
 from typing import Literal
 from uuid import uuid4
 
-from .schemas import Source
+from .presentation import ReflectionDocument
 from .state import DreamState
 from .workflow import InvestigationSession
 from .activity import AgentActivity
@@ -47,7 +47,7 @@ class ChatMessage:
     role: Literal["assistant", "user"]
     text: str
     kind: Literal["text", "result", "error", "notice"] = "text"
-    sources: tuple[Source, ...] = ()
+    reflection: ReflectionDocument | None = None
 
 
 @dataclass
@@ -89,6 +89,7 @@ class Conversation:
     thread_id: str | None = None
     displayed_questions: set[int] = field(default_factory=set)
     retained_answers: list[str] = field(default_factory=list)
+    local_diagnostics: list[dict] = field(default_factory=list)
     # None means the action has already been consumed or nothing is queued.
     pending: tuple[Literal["start", "resume"], str] | None = None
     run_lock: Lock = field(default_factory=Lock, repr=False)
@@ -127,6 +128,7 @@ class Conversation:
         self.widget_id = str(uuid4())
         self.session, self.thread_id, self.pending = None, None, None
         self.displayed_questions.clear()
+        self.local_diagnostics.clear()
         self.activity = AgentActivity()
         self.phase = Phase.READY_TO_ANALYZE
         self.history.append(ChatMessage("assistant", "Review or update your details below, then choose whether to start a new investigation.", "notice"))

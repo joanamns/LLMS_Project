@@ -78,9 +78,10 @@ def chat_text(app):
 
 
 def final_markdown(app):
-    # Find the complete result without depending on which section is displayed first.
-    required_sections = {"### Best-supported interpretation", "### Dream summary", "### Uncertainty and limitations"}
-    results = [text.value for text in app.markdown if required_sections.issubset(text.value.splitlines())]
+    # Inspect the rendered result across its cards and sections, without relying on one Markdown element.
+    required_sections = {"### What your dream may be expressing", "### Dream summary", "### Uncertainty and limitations"}
+    results = ["\n\n".join(text.value for text in message.markdown) for message in app.chat_message]
+    results = [text for text in results if required_sections.issubset(text.splitlines())]
     assert len(results) == 1, f"Expected one complete final interpretation, found {len(results)}"
     return results[0]
 
@@ -98,6 +99,10 @@ def test_startup_missing_api_key_allows_intake_but_never_starts(launch):
     app.run()
     assert conversation(app).phase == Phase.READY_TO_ANALYZE
     assert conversation(app).thread_id is None and not provider.inputs and not kb.queries
+    workspace(app, "Developer logs")
+    local, = [json.loads(item.value) for item in app.json if "local_diagnostic" in item.value]
+    assert local["error_category"] == "missing_api_key" and local["provider_status"] == "not_invoked"
+    assert not app.table
 
 
 def test_sequential_intake_validates_limits_and_collects_without_provider(launch):
@@ -164,8 +169,8 @@ def test_final_citations_consent_and_journal_saving_are_not_duplicated(launch):
         "Investigator", "Researcher", "Evaluator"}
     assert {source.source_id for source in state.retrieved_sources} == {"S1", "UNREVIEWED"}
     markdown = final_markdown(app)
-    assert all(label in markdown for label in ("Main themes", "Possible waking-life connections",
-                                               "Best-supported interpretation", "Alternative interpretations", "Uncertainty"))
+    assert all(label in markdown for label in ("Main themes", "Connection to your waking life",
+                                               "What your dream may be expressing", "Another possible perspective", "Uncertainty"))
     assert "Recurring journal patterns" not in markdown
     links = [item.proto for item in app.get("link_button")]
     assert len(links) == 1 and links[0].label.startswith("S1 · Synthetic test source")
@@ -234,6 +239,14 @@ def test_research_revision_and_developer_logs(launch):
     assert not app.exception
     events = [json.loads(item.value) for item in app.json]
     assert KEY not in str(events)
+    attempts = [e for e in events if e.get("event") == "request_diagnostic"]
+    assert len(attempts) == len(provider.inputs) == 9
+    assert all(e["token_usage"] == "Unavailable" for e in attempts)
+    assert any(item.value == "Gemini request diagnostics" for item in app.subheader)
+    assert len(app.table) == 1 and len(app.table[0].value) == 9
+    app.run()
+    assert sum(json.loads(item.value).get("event") == "request_diagnostic" for item in app.json) == 9
+    assert len(provider.inputs) == 9
     assert any(event.get("effective_action") == "RESEARCH_AGAIN" for event in events)
     tool_results = {event["tool_call_id"] for event in events if event.get("class") == "ToolMessage"}
     tool_calls = {call["id"] for event in events if event.get("class") == "AIMessage" for call in event["tool_calls"]}
@@ -352,6 +365,10 @@ def test_api_error_preserves_conversation_and_never_retries(launch, error, expec
     app.run().run()
     assert len(attempts) == 1 and len(app.error) == 1
     assert not any(item.kind == "result" for item in conversation(app).history if isinstance(item, ChatMessage))
+    workspace(app, "Developer logs")
+    failure, = [json.loads(item.value) for item in app.json if "request_diagnostic" in item.value]
+    assert failure["provider_status"] == "failed" and failure["agent"] == "Investigator"
+    assert failure["schema"] == "Investigation" and len(attempts) == 1
 
 
 def test_stale_clarification_never_starts_a_thread(launch):
@@ -378,6 +395,9 @@ def test_retrieval_failure_gives_index_rebuild_guidance(launch):
     start(app, save=True)
     assert conversation(app).phase == Phase.ERROR
     assert "python -m dreamscape.cli index --rebuild" in app.error[0].value
+    trace = conversation(app).snapshot().values["agent_trace"]
+    assert any(event.get("error_category") == "research_index" and event["provider_status"] == "not_invoked"
+               for event in trace if event["event"] == "local_diagnostic")
     assert not db.list("student-local", "dream")
     attempts = len(provider.inputs)
     app.run()
@@ -498,3 +518,44 @@ def test_reflection_quality_outcome_is_visible_and_not_retried_on_rerun(launch, 
     assert "readiness" in final_markdown(app) if mode == "echo" else "meaning of your dream remains open" in final_markdown(app)
     app.run()
     assert len(provider.inputs) == 6
+
+
+def test_expanded_reflection_view_matches_download_without_another_request(launch, monkeypatch):
+    import streamlit as st
+    from .test_stage5 import fixture
+
+    case, evaluation = fixture("academic", with_sources=True)
+    provider = FakeProvider()
+    invoke = provider.invoke
+    download_button = st.download_button
+    downloads = []
+
+    def expanded(messages):
+        result = invoke(messages)
+        if provider.phase == "structured" and provider.schema is Evaluation:
+            result["parsed"].interpretation = evaluation.interpretation.model_copy(deep=True)
+        return result
+
+    def capture(label, data, *args, **kwargs):
+        if label == "Keep this reflection":
+            downloads.append(data)
+        return download_button(label, data, *args, **kwargs)
+
+    provider.invoke = expanded
+    monkeypatch.setattr(st, "download_button", capture)
+    app, _, _, _ = launch(provider=provider)
+    for reply in (case.dream_text, case.dream_emotions, case.daily_life_context, "skip"):
+        speak(app, reply)
+    start(app)
+    visible = final_markdown(app)
+    exported = downloads[-1]
+    assert conversation(app).phase == Phase.FINISHED and len(provider.inputs) == 5
+    for excerpt in ("Searching for a way forward", "Understanding your dream elements", "Phone stops working",
+                    "Your emotional landscape", "Connection to your waking life", case.daily_life_context.rstrip("."),
+                    "What the evidence supports", "The overlapping deadlines", "A moment for reflection"):
+        assert excerpt in visible and excerpt in exported
+    assert "Another possible perspective" not in visible and "Another possible perspective" not in exported
+    assert "https://example.invalid/synthetic" in exported and "request_diagnostic" not in exported
+    assert len(app.get("link_button")) == 1 and not app.json
+    app.run()
+    assert downloads[-1] == exported and len(provider.inputs) == 5
