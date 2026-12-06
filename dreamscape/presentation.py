@@ -63,7 +63,7 @@ def source_link(source):
 def evidence_section(evaluation, state):
     sources = {source.source_id: source for source in state.retrieved_sources}
     applications = {(item.source_id, item.reviewed_claim): item for item in evaluation.interpretation.research_connections}
-    observations, links, seen = [], {}, set()
+    observations, references, links, seen = [], [], {}, set()
     citations = reviewed_citations(evaluation, state.retrieved_sources)
     citations.sort(key=lambda pair: pair[0] != evaluation.preferred_hypothesis_id)
     for hypothesis_id, citation in citations:
@@ -72,16 +72,20 @@ def evidence_section(evaluation, state):
         first_application = hypothesis_id == evaluation.preferred_hypothesis_id and marker in applications
         if marker in seen:
             continue
-        parts = [f"**{CATEGORIES[source.category]} · {plain_markdown(source.source_id)}**",
-                 plain_markdown(citation.claim)]
+        label = f"**{CATEGORIES[source.category]} · {plain_markdown(source.source_id)}**"
+        observation = plain_markdown(citation.claim)
         if first_application:
             application = applications.pop(marker)
-            parts.extend(["**Possible connection.** " + plain_markdown(application.personal_application),
-                          "**Limit.** " + plain_markdown(application.limitation)])
-        observations.append("\n\n".join(parts))
+            observations.append("\n\n".join((label, observation,
+                "**Possible connection.** " + plain_markdown(application.personal_application),
+                "**Limit.** " + plain_markdown(application.limitation))))
+        else:
+            references.append(f"- {label} · {observation}")
         seen.add(marker)
         if link := source_link(source):
             links[source.source_id] = link
+    if references:
+        observations.append("**Reviewed references**\n\n" + "\n".join(references))
     return "\n\n".join(observations), tuple(links.values())
 
 
@@ -90,7 +94,7 @@ def build_reflection(evaluation, state):
     title = plain_markdown(draft.reflection_title or "Your reflection") or "Your reflection"
     opening = [f"## {title}", plain_markdown(draft.reflection_subtitle or ""),
                "### What your dream may be expressing", plain_markdown(draft.best_supported),
-               plain_markdown(draft.why_this_fits)]
+               plain_markdown(draft.why_this_fits) if draft.reading_status == "tentative" else ""]
     elements = "\n\n".join(
         f"**{plain_markdown(item.element)}**\n\n{blockquote(item.dream_detail)}\n\n"
         f"{plain_markdown(item.possible_meaning)} {plain_markdown(item.why_it_fits)}"

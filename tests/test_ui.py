@@ -395,6 +395,7 @@ def test_retrieval_failure_gives_index_rebuild_guidance(launch):
     start(app, save=True)
     assert conversation(app).phase == Phase.ERROR
     assert "python -m dreamscape.cli index --rebuild" in app.error[0].value
+    assert not app.get("doc_string")
     trace = conversation(app).snapshot().values["agent_trace"]
     assert any(event.get("error_category") == "research_index" and event["provider_status"] == "not_invoked"
                for event in trace if event["event"] == "local_diagnostic")
@@ -525,6 +526,8 @@ def test_expanded_reflection_view_matches_download_without_another_request(launc
     from .test_stage5 import fixture
 
     case, evaluation = fixture("academic", with_sources=True)
+    unicode_text = "Élan — البيت 🌓"
+    evaluation.interpretation.reflection_title += " · " + unicode_text
     provider = FakeProvider()
     invoke = provider.invoke
     download_button = st.download_button
@@ -556,6 +559,7 @@ def test_expanded_reflection_view_matches_download_without_another_request(launc
         assert excerpt in visible and excerpt in exported
     assert "Another possible perspective" not in visible and "Another possible perspective" not in exported
     assert "https://example.invalid/synthetic" in exported and "request_diagnostic" not in exported
+    assert unicode_text in visible and unicode_text in exported.encode("utf-8").decode("utf-8")
     assert len(app.get("link_button")) == 1 and not app.json
     app.run()
     assert downloads[-1] == exported and len(provider.inputs) == 5

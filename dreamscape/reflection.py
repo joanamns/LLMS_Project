@@ -117,12 +117,45 @@ def tidy(draft):
 
 
 CORE_TEXT = ("dream_anchor", "why_this_fits", "best_supported", "uncertainty", "dream_summary")
+ANCHOR_OVERLAP_ISSUE = "The displayed explanation must discuss the anchored dream detail."
 
 
-def keep_core(revised, draft):
-    """A rewrite that leaves a core field blank keeps the reviewed draft's value; checks still run afterwards."""
+def anchor_overlap(draft):
+    eligible = content(draft.dream_anchor)
+    used = eligible & content(draft.best_supported + " " + draft.why_this_fits)
+    return eligible, used, min(2, len(eligible))
+
+
+def rewrite_guidance(draft, state, issues):
+    guidance = {"required_corrections": issues}
+    if any("80 words" in issue for issue in issues):
+        guidance["word_limits"] = {"best_supported": 80, "why_this_fits": 35}
+    if any("copies" in issue or "retells" in issue or "repeats the facts" in issue for issue in issues):
+        guidance["explanation"] = "Explain one relationship between the dream event and the reviewed reading in fresh words. Keep quotes in anchor fields."
+    if ANCHOR_OVERLAP_ISSUE in issues or any("dream_anchor" in issue or "specific dream moment" in issue for issue in issues):
+        eligible, used, minimum = anchor_overlap(draft)
+        guidance["anchor"] = {
+            "selected_quote": draft.dream_anchor,
+            "quote_found": in_dream(draft.dream_anchor, state),
+            "eligible_content_words": sorted(eligible),
+            "used_content_words": sorted(used),
+            "minimum_distinct_words": minimum,
+            "instruction": ("Keep the valid concrete quote, or replace an invalid or too-short quote with an actual dream event. "
+                            "Use the required distinct words in their exact forms in the central reading or explanation, "
+                            "and explain how the event supports the reviewed hypothesis. Do not paste the quote as the explanation."),
+        }
+    return guidance
+
+
+def keep_core(revised, draft, state=None):
+    """Preserve grounded quotes and carry forward blank core fields before revalidation."""
     update = {name: getattr(draft, name) for name in CORE_TEXT
               if not getattr(revised, name).strip() and getattr(draft, name).strip()}
+    if state is not None:
+        if in_dream(draft.dream_anchor, state) and len(words(draft.dream_anchor)) >= min(3, len(words(state.dream_text))):
+            update["dream_anchor"] = draft.dream_anchor
+        if draft.personal_anchor and any(quote_in(draft.personal_anchor, value) for value in personal_inputs(state)):
+            update["personal_anchor"] = draft.personal_anchor
     return revised.model_copy(update=update) if update else revised
 
 
@@ -275,9 +308,9 @@ def reflection_problems(draft, state, evaluation=None):
         if draft.why_this_fits.strip() and (len(content(draft.why_this_fits) - content(" ".join(raw))) < 2
                                           or copied_fraction(draft.why_this_fits, raw) >= .7):
             issues.append("why_this_fits repeats the facts without explaining the connection.")
-        anchor_terms = content(draft.dream_anchor)
-        if len(content(draft.best_supported + " " + draft.why_this_fits) & anchor_terms) < min(2, len(anchor_terms)):
-            issues.append("The displayed explanation must discuss the anchored dream detail.")
+        _, used, minimum = anchor_overlap(draft)
+        if len(used) < minimum:
+            issues.append(ANCHOR_OVERLAP_ISSUE)
         if not ({"you", "your"} & set(words(draft.best_supported))):
             issues.append("Address the person directly rather than writing an abstract report.")
     return issues + extended_problems(draft, state, evaluation)
@@ -349,7 +382,7 @@ def open_reflection(state):
     anchor = " ".join(state.dream_text.split()[:18])
     return FinalInterpretation(
         dream_anchor=anchor, personal_anchor=None, reading_status="insufficient_support",
-        why_this_fits="The available details did not support a useful personal explanation in this exploration.",
+        why_this_fits="Your dream and any details you shared remain available in the conversation.",
         dream_summary=state.dream_text, main_themes=[], waking_connections=[], journal_patterns=[],
-        best_supported="I can’t offer a useful interpretation from this exploration yet. The meaning of your dream remains open.",
+        best_supported="HELMAK couldn’t produce a final explanation that passed its checks. The meaning of your dream remains open.",
         alternatives=[], uncertainty="A familiar theme or a research finding cannot establish what this dream means to you.")
