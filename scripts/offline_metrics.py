@@ -1,4 +1,4 @@
-"""Measure fixture behavior, explicitly NOT model quality. Run from repository root."""
+"""Measure routing and tool execution with offline fixtures."""
 import contextlib
 import io
 import json

@@ -192,8 +192,7 @@ def conversation_view(conversation, settings):
         ui.agent_board(conversation.activity, conversation.inputs)
     content = st.empty()
     if conversation.phase == Phase.ANALYZING:
-        # Explicitly clear the previous intake controls before the blocking graph run.
-        # This also keeps the active agent board in view instead of stale chat bubbles.
+        # Clear the intake controls before running the graph.
         content.empty()
         run_investigation(conversation, settings, board)
         return

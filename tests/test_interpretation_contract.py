@@ -85,7 +85,7 @@ CASES = {
 
 def fixture(key, *, with_sources=False):
     case = CASES["academic" if key == "mixed_sources" else key]
-    state = DreamState(session_id="stage5-fixture", user_id="synthetic", dream_text=case.dream,
+    state = DreamState(session_id="interpretation-fixture", user_id="synthetic", dream_text=case.dream,
                        dream_emotions=case.emotions, daily_life_context=case.waking)
     if key == "ambiguous":
         interpretation = open_reflection(state)
@@ -266,8 +266,7 @@ def test_extended_reflection_uses_existing_requests_and_fallback(setup_session, 
 
 
 def test_live_gemini_shape_needs_no_rewrite(setup_session):
-    """Regression for the Dec 5 live run: Gemini filled the schema-required legacy `alternatives` list
-    alongside alternative_readings and changed case/punctuation in a quote. Neither is a grounding failure."""
+    """Accept harmless quote formatting and discard redundant legacy alternatives."""
     state, evaluation = fixture("academic")
     session, provider, *_ = setup_session()
     state.user_id = session.user_id

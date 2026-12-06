@@ -121,7 +121,7 @@ class Conversation:
         self.inputs = {key: getattr(validated, key) for key, _ in INTAKE.values()}
 
     def prepare_reexploration(self):
-        """An explicit new run; never masquerades as resuming a finished checkpoint."""
+        """Start a new investigation thread."""
         saved = self.snapshot()
         if saved and saved.values:
             self.retained_answers = list(saved.values.get("clarification_answers", []))
