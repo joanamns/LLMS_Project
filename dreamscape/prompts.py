@@ -51,7 +51,10 @@ personal_consistency (30%), source_support (30%), assumption_avoidance (15%). Py
 Scores are project heuristics, never probabilities. Do not favor historical theories as empirical evidence.
 Return exactly one next_action: ASK_USER for important missing personal context (include requested_information
 and feedback_to_agent1); RESEARCH_AGAIN for a specific unsupported claim (include feedback_to_agent2);
-or FINISH. Respect the remaining limits in input. If no further rounds remain, FINISH with limitations,
+or FINISH. An empty optional field means the user skipped an intake question; it is not a refusal to answer
+one focused follow-up. When the dream report is very brief or personal context is too thin for a grounded reading
+and clarifications remain, choose ASK_USER rather than finishing with a generic reading.
+Respect the remaining limits in input. If no further rounds remain, FINISH with limitations,
 omit unsupported conclusions, and say when no best-supported interpretation exists.
 For FINISH supply interpretation: dream_summary, main_themes, waking_connections, journal_patterns,
 best_supported, alternatives, uncertainty, optional reflective_question, dream_anchor, personal_anchor,
@@ -85,7 +88,8 @@ Do not cite sources that fail support review. Where no research supports a perso
 
 INTERPRETIVE_BRIDGE = """
 An interpretation must add a tentative explanation, not just a restatement. For each finished reading:
-1. dream_anchor: quote a specific moment verbatim from the dream (usually 3–18 words).
+1. dream_anchor: quote a specific moment verbatim from the dream (usually 3–18 words). Dream details the
+   user added in a clarification answer count as part of the dream and may be quoted verbatim from there.
 2. personal_anchor: quote relevant supplied feelings or waking context verbatim; use null if none fits.
 3. best_supported: explain what the dream's situation could express for THIS person in everyday language.
 4. why_this_fits: explain HOW the specific detail and context support that possibility, in at most 35 words.

@@ -253,8 +253,69 @@ def test_extended_reflection_uses_existing_requests_and_fallback(setup_session, 
         assert requests[-1]["schema"] == "FinalInterpretation"
         assert requests[-2]["checks"]["reflection"] == "rejected"
     if mode == "invalid":
-        assert final.evaluation.interpretation.reading_status == "insufficient_support"
+        # Only the invented optional element is removed; the core reading passed every check and is kept.
+        review = next(e for e in reversed(final.agent_trace) if e.get("event") == "reflection_quality")
+        assert review["salvaged_sections"] == ["dream_element_insights"] and not review["fallback_used"]
+        assert final.evaluation.interpretation.reading_status == "tentative"
+        assert [i.dream_detail for i in final.evaluation.interpretation.dream_element_insights] == ["my phone stopped working"]
         assert "detail the user never shared" not in final.final_explanation
+        assert "Searching for a way forward" in final.final_explanation
     else:
         assert final.evaluation.interpretation.dream_element_insights[0].dream_detail == "I searched empty corridors"
         assert "Searching for a way forward" in final.final_explanation
+
+
+def test_live_gemini_shape_needs_no_rewrite(setup_session):
+    """Regression for the Dec 5 live run: Gemini filled the schema-required legacy `alternatives` list
+    alongside alternative_readings and changed case/punctuation in a quote. Neither is a grounding failure."""
+    state, evaluation = fixture("academic")
+    session, provider, *_ = setup_session()
+    state.user_id = session.user_id
+    invoke = provider.invoke
+
+    def live_shape(messages):
+        result = invoke(messages)
+        if provider.phase == "structured" and provider.schema is Evaluation:
+            draft = evaluation.interpretation.model_copy(deep=True)
+            draft.alternatives = ["Losing the phone could matter more than the exam itself."]
+            draft.dream_anchor = "i searched empty corridors"
+            draft.dream_element_insights[0].dream_detail = "I searched empty corridors."
+            draft.dream_element_insights[1].dream_detail = "My phone stopped working."
+            result["parsed"].interpretation = draft
+        return result
+
+    provider.invoke = live_shape
+    final = DreamState.model_validate(session.start(state).values)
+    review = next(e for e in reversed(final.agent_trace) if e.get("event") == "reflection_quality")
+    assert final.execution_status == "finished" and final.model_calls == 5
+    assert review["initial_issues"] == [] and not review["rewrite_attempted"] and not review["fallback_used"]
+    assert final.evaluation.interpretation.alternatives == []
+    assert final.evaluation.interpretation.reading_status == "tentative"
+    assert "Searching for a way forward" in final.final_explanation
+
+
+def test_rewrite_with_blank_core_fields_keeps_reviewed_values():
+    from dreamscape.reflection import keep_core
+    state, evaluation = fixture("academic")
+    draft = evaluation.interpretation
+    blank = draft.model_copy(update={"dream_anchor": "", "why_this_fits": ""})
+    merged = keep_core(blank, draft)
+    assert (merged.dream_anchor, merged.why_this_fits) == (draft.dream_anchor, draft.why_this_fits)
+    assert reflection_problems(merged, state, evaluation) == []
+
+
+def test_quotes_tolerate_case_and_punctuation_but_not_new_words():
+    from dreamscape.reflection import quote_in
+    dream = "I was late for an exam. I searched empty corridors, and my phone stopped working."
+    assert quote_in("i searched empty corridors and my phone", dream)
+    assert quote_in("“My phone stopped working”", dream)
+    assert not quote_in("I searched the empty corridors", dream)
+    assert not quote_in("", dream)
+
+
+def test_salvage_never_rescues_a_bad_core_reading():
+    from dreamscape.reflection import salvage
+    state, evaluation = fixture("mixed_sources")
+    draft = evaluation.interpretation.model_copy(update={"best_supported": state.dream_text})
+    cleaned, _ = salvage(draft, state, evaluation)
+    assert any("retells" in issue for issue in reflection_problems(cleaned, state, evaluation))
