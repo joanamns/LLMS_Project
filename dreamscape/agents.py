@@ -146,8 +146,6 @@ class Agents:
                                   "problems": problems, "heuristic_scores_not_probabilities": scores})
             action = "RESEARCH_AGAIN" if problems else result.next_action
             feedback = "; ".join(problems) if problems else result.feedback_to_agent2
-            # Sparse-input rule: a FINISH on too little material becomes one follow-up question while a
-            # clarification remains; afterwards, a still-thin report gets an honest open ending below.
             sparse = sparse_reasons(state, result, self.settings) if action == "FINISH" else []
             asked = state.clarification_count >= self.settings.max_clarifications
             unresolved = still_sparse(state, sparse) if asked else sparse
@@ -233,8 +231,7 @@ class Agents:
             runtime.local_failure("reflection_rewrite", ExecutionError("No requests left for a reflection rewrite."),
                                   "request_budget")
         if report["remaining_issues"]:
-            # Before giving up, drop only the optional sections that failed review; keep a core reading
-            # that passes every check by itself. No extra Gemini request is made.
+            # Keep the core reading if it passes validation without the optional sections.
             for attempt in attempts:
                 cleaned, dropped = salvage(attempt, state, evaluation)
                 if not reflection_problems(cleaned, state, evaluation):

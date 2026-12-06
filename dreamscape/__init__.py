@@ -1,1 +1,1 @@
-"""DreamScape AI: local orchestration, journals and research retrieval."""
+"""HELMAK: local orchestration, journals and research retrieval."""

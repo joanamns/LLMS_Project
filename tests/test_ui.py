@@ -523,7 +523,7 @@ def test_reflection_quality_outcome_is_visible_and_not_retried_on_rerun(launch, 
 
 def test_expanded_reflection_view_matches_download_without_another_request(launch, monkeypatch):
     import streamlit as st
-    from .test_stage5 import fixture
+    from .test_interpretation_contract import fixture
 
     case, evaluation = fixture("academic", with_sources=True)
     unicode_text = "Élan — البيت 🌓"

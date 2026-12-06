@@ -8,7 +8,7 @@ from dreamscape.reflection import ANCHOR_OVERLAP_ISSUE, anchor_overlap, reflecti
 from dreamscape.schemas import Evaluation, FinalInterpretation
 from dreamscape.state import DreamState
 from .test_sparse import DECLINE, answer_draft, trace
-from .test_stage5 import fixture
+from .test_interpretation_contract import fixture
 
 
 BRIDGE = ("I dreamed that I was standing on a bridge above a dark river. I wanted to cross it, but the bridge became "

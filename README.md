@@ -6,7 +6,7 @@ HELMAK is a Streamlit application for exploring possible connections between a d
 
 ## Setup
 
-Use Python 3.12 and run these commands from the directory containing `app.py`.
+Use Python 3.12 and run these commands from the directory containing `app.py`. On Windows, use a short checkout path such as `C:\Projects\HELMAK` so the nested MiniLM cache paths stay within system limits.
 
 **Windows PowerShell**
 
@@ -75,7 +75,7 @@ The nodes return partial updates to a Pydantic `DreamState`. LangGraph merges me
 
 ## Research and local data
 
-The RAG corpus contains ten short, attributed research and guidance notes in [`data/research/corpus.json`](data/research/corpus.json). The app embeds them locally with `all-MiniLM-L6-v2` and stores the 384-dimensional vectors in Chroma. Cosine search, category filters, and diversity ranking help the Researcher retrieve relevant passages. The Evaluator checks citations against retrieved passages and distinguishes empirical observations from historical perspectives and speculation. See [source attribution and course resources](docs/sources.md).
+The RAG corpus contains ten short, attributed research and guidance notes in [`data/research/corpus.json`](data/research/corpus.json). The app embeds them locally with `all-MiniLM-L6-v2` and stores the 384-dimensional vectors in Chroma. Cosine search, category filters, and diversity ranking help the Researcher retrieve relevant passages. The Evaluator checks citations against retrieved passages and distinguishes empirical observations from historical perspectives and speculation. See [source attribution and course resources](SOURCES.md).
 
 Selecting **Start investigation** sends the supplied dream and context to Gemini. Authorized journal excerpts may also be sent. Developer logs can contain personal text. Use fictional examples for demonstrations and refer to the [Gemini API terms](https://ai.google.dev/gemini-api/terms) before entering personal information.
 
@@ -83,7 +83,7 @@ Selecting **Start investigation** sends the supplied dream and context to Gemini
 
 ## Verification
 
-The full local evaluation recorded **164 passed, 0 failed, and 2 skipped**. The two skipped tests require explicit Gemini authorization. Deterministic provider fixtures cover all three routes, checkpoint resumption, tool-message pairing, citation checks, and controlled errors. Two integration tests use actual local MiniLM embeddings and Chroma.
+The final submission suite recorded **164 passed, 0 failed, and 2 skipped** on Windows with Python 3.12. The two skipped tests require explicit Gemini authorization. Deterministic provider fixtures cover all three routes, checkpoint resumption, tool-message pairing, citation checks, and controlled errors. Two integration tests use actual local MiniLM embeddings and Chroma.
 
 ```bash
 python -m pytest -m "not rag and not live"
@@ -101,4 +101,4 @@ To try the conversation manually, describe arriving late for an exam and being u
 | `dreamscape/` | Workflow, agent runtime, state, retrieval, journal storage, and interface components |
 | `data/research/` | Attributed research corpus used to build the index |
 | `tests/`, `scripts/offline_metrics.py` | Tests and reproducible fixture measurements |
-| `docs/sources.md` | Research provenance and external resource attribution |
+| `SOURCES.md` | Research provenance and external resource attribution |

@@ -50,7 +50,7 @@ def answered(state):
 
 
 def dream_texts(state):
-    """The dream report plus follow-up answers, where a person often adds dream details they left out."""
+    """Return the dream report and substantive follow-up answers."""
     return [state.dream_text, *answered(state)]
 
 
