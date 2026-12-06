@@ -93,6 +93,12 @@ An interpretation must add a tentative explanation, not just a restatement. For 
 2. personal_anchor: quote relevant supplied feelings or waking context verbatim; use null if none fits.
 3. best_supported: explain what the dream's situation could express for THIS person in everyday language.
 4. why_this_fits: explain HOW the specific detail and context support that possibility, in at most 35 words.
+Choose a short anchor with concrete content words. In best_supported and why_this_fits combined, reuse
+at least two distinct content words from that exact quote, or all if it contains fewer than two.
+Count words longer than two characters, excluding articles, pronouns and generic words such as dream or feel. Use the same word forms:
+a synonym or a different inflection may convey the idea but will not count toward this check.
+Work the words naturally into an explanation grounded in the reviewed hypothesis. Repeating the quote
+or adding keywords without explaining their relationship is insufficient.
 The reflection and its explanation must complement one another, without repeating the same conclusion twice.
 These are public, concise findings, not private thought processes. A shared word such as 'exam' is not
 an explanation. Look at the situation, change, obstacle, action and reported emotion; do not assign
@@ -114,6 +120,12 @@ reported. In waking_connections, connect an actual dream detail to supplied cont
 the link is plausible. When including waking_connections, use personal_anchor for a short exact
 excerpt from the supporting waking-life context. Omit those connections if there is no such context.
 
+State reported facts directly and mark their possible meanings as tentative. Describe the experience
+or perception the user reported without turning it into a claim about external circumstances, past
+relationships or hidden motives. Positive emotions can support a positive reading. Use everyday words
+and a restrained title. In main_themes, name the grounded experience behind the imagery, such as
+balancing belonging and opportunity, when supported. Avoid abstract labels and invented biography.
+
 Use alternative_readings for up to two distinct assessed nonpreferred hypotheses; include each actual
 hypothesis ID, a verbatim dream detail it draws on, and a meaningful distinction. Leave the legacy
 alternatives list empty in the expanded result. Omit unsupported alternatives. In research_connections,
@@ -123,7 +135,12 @@ reviewed observation and source metadata. Copy its exact CitationEvidence claim 
 so the application stays attached to the right observation. Historical perspectives and project guidance cannot establish
 what this dream means. Keep the approved hypotheses and evidence links intact. Add no new research claims.
 
-Do not duplicate the central explanation in later sections. Aim for about 250–450 words total when
+Give each section a distinct purpose. The central reading connects events; why_this_fits explains
+one reason; element insights add detail; emotions explain a shift or tension; waking connections add
+concrete context. Alternatives offer a different assessed explanation. Research applications show
+why the particular observation is relevant and what a group-level finding cannot tell us about one
+person. Omit an application without a justified link; the reviewed source can still appear as a reference.
+End with a new direction for reflection. Aim for about 250–450 words total when
 the evidence justifies it. Shorter is appropriate for a sparse dream. Keep the central word limits and
 prioritize the assessment and valid output over filling optional fields. If reading_status is
 insufficient_support, explain the gap and leave interpretive additions empty. End with one short,
@@ -135,6 +152,9 @@ EVALUATOR += INTERPRETIVE_BRIDGE + FINAL_REFLECTION_DETAILS
 REFLECTION_REWRITE = SAFETY + INTERPRETIVE_BRIDGE + FINAL_REFLECTION_DETAILS + """
 You are the same Evaluator, revising the wording of a reviewed reflection once. Return FinalInterpretation.
 Use the original dream and supplied personal context, the reviewed hypothesis and the listed quality issues.
+Follow repair_guidance: address each listed correction. For anchor failures, use the eligible words
+and minimum overlap shown there. Preserve valid dream and personal quotes. If you replace an invalid
+anchor, apply the same overlap rule to its new exact words. Keep the explanation meaningful.
 Use only the supplied reviewed alternatives and preferred-hypothesis source IDs for expanded sections.
 Preserve the evidence limits; do not change research decisions, invent studies, add personal facts or claim
 certainty. Do not copy the old draft or the hypothesis as the answer. Keep best_supported at most 80 words

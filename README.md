@@ -14,6 +14,10 @@ The reflection also contains a verbatim dream anchor, an optional verbatim perso
 
 ### Completed reflection
 
+The central reading and explanation reuse the selected dream anchor's exact content words. The combined text needs at least two distinct matches, or all available words when there are fewer than two. This is a grounding check alongside the existing checks for novelty, repetition, and accurate quotes. If a correction is needed, the existing single rewrite receives the eligible words, required count, and specific issues. A reflection that fails these checks gets a quality-check message. Sparse input after a declined or unhelpful clarification keeps the separate insufficient-information message.
+
+See [Stage 5.5 verification scenarios](docs/stage-5.5-verification.md) to repeat the five manual cases.
+
 The reflection opens with a title and central reading. When supported, it then explains relationships between dream elements, how reported feelings play into those events, waking-life connections, and distinct assessed alternatives. Research observations come from existing reviewed citations. A tentative application and limitation can accompany an observation, and the original source link and its category remain visible. The reflection ends with its specific uncertainty and an optional question. Sparse dreams can result in shorter reflections or an explicit insufficient-support response.
 
 **Keep this reflection** downloads the same substantive result and reviewed links as Markdown. The result and export use the same structured fields, including real journal frequency counts only when authorized and relevant. The expanded sections are optional and the existing concise opening limits still apply. There is no extra Gemini request for the layout or export.

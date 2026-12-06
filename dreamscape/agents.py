@@ -3,7 +3,7 @@ from .presentation import build_reflection, plain_markdown
 from .runtime import AgentRuntime, ExecutionError, gemini_factory, safe_error
 from .schemas import Evaluation, FinalInterpretation, Investigation, Question, Research
 from .reflection import (keep_core, open_reflection, personal_inputs, reflection_problems, reviewed_alternatives,
-                         reviewed_citations, salvage, sparse_reasons, sparse_reflection, sparse_request, still_sparse,
+                         reviewed_citations, rewrite_guidance, salvage, sparse_reasons, sparse_reflection, sparse_request, still_sparse,
                          tidy)
 from .tools import ToolContext, citation_check, score
 
@@ -220,9 +220,10 @@ class Agents:
                                    "reviewed_hypothesis": data(preferred),
                                    "reviewed_alternatives": [data(h) for h in reviewed_alternatives(evaluation, state.research).values()],
                                    "reviewed_source_observations": sources,
-                                   "draft": data(evaluation.interpretation), "quality_issues": issues},
+                                   "draft": data(evaluation.interpretation), "quality_issues": issues,
+                                   "repair_guidance": rewrite_guidance(draft, state, issues)},
                                   operation="reflection_rewrite")
-            revised = tidy(keep_core(revised, draft))
+            revised = tidy(keep_core(revised, draft, state))
             report["remaining_issues"] = reflection_problems(revised, state, evaluation)
             runtime.record_check(FinalInterpretation, "reflection", not report["remaining_issues"])
             if not report["remaining_issues"]:
@@ -244,6 +245,8 @@ class Agents:
                 evaluation.interpretation = open_reflection(state)
                 report["fallback_used"] = True
         report["reading_status"] = evaluation.interpretation.reading_status
+        report["outcome"] = ("reflection_validation_failed" if report["fallback_used"] else
+                             "insufficient_evidence" if report["reading_status"] == "insufficient_support" else "validated")
         runtime.trace.append(report)
 
     def question(self, state):
